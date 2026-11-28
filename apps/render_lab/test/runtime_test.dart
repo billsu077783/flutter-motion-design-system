@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fmds_render_lab/fmds/engine.dart';
 import 'package:fmds_render_lab/fmds/runtime.dart';
+import 'package:fmds_render_lab/fmds/fm_button.dart';
 
 class TestRenderer implements FMComponentRenderer {
   TestRenderer({this.fail = false});
@@ -48,6 +49,22 @@ class AnimatedTestRenderer extends TestRenderer implements FMAnimatedRenderer {
 }
 
 void main() {
+  testWidgets('FMButton forwards tap and release to runtime', (tester) async {
+    final renderer = TestRenderer();
+    final runtime = FMComponentRuntime(kind: FMComponentKind.button,
+        engine: TestEngine(renderer));
+    var taps = 0;
+    await tester.pumpWidget(Directionality(textDirection: TextDirection.ltr,
+      child: Center(child: FMButton(runtime: runtime, onPressed: () { taps++; },
+        child: const SizedBox(width: 100, height: 50)))));
+    await tester.tap(find.byType(FMButton));
+    await tester.pump();
+    expect(taps, 1);
+    expect(renderer.state?.pressed, isFalse);
+    await tester.pumpWidget(const SizedBox());
+    runtime.dispose();
+  });
+
   testWidgets('runtime ticker stops after renderer settles', (tester) async {
     final renderer = AnimatedTestRenderer();
     final runtime = FMComponentRuntime(kind: FMComponentKind.button,
