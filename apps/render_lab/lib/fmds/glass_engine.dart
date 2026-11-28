@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/widgets.dart';
 import 'engine.dart';
 import 'spring.dart';
+import 'scene_texture.dart';
 
 const specs=<String,List<double>>{
 'ior':[1,2,.01,1.46],'roughness':[0,.65,.01,.08],'thickness':[0,1.5,.01,.42],'transmission':[0,1,.01,1],'envMapIntensity':[0,4,.05,1.5],'bevel':[.02,.32,.01,.16],'depth':[.05,.5,.01,.20],'tint':[0,.8,.01,0],'angle':[0,360,1,315],'exposure':[.5,2,.05,1.15],'blur':[0,18,.5,5],'rimLight':[0,1,.05,.65],'shadow':[0,.6,.02,.22],'crown':[0,.15,.005,.06],'refraction':[0,48,1,24],'highlight':[0,1.5,.05,.85],'mass':[.5,3,.1,1],'stiffness':[60,380,1,180],'damping':[4,70,1,12],'bevelWidth':[.05,.45,.01,.18],'fresnel':[0,1,.05,.65],'contrast':[0,1,.05,.22],'dispersion':[0,.3,.01,.05],'edgeHighlight':[0,2,.05,1.35],'highlightWidth':[.02,.5,.01,.18],'surfaceReflection':[0,.6,.01,.18],'ambientLift':[0,.4,.01,.10],'refractionDetail':[0,1,.05,.25]};
@@ -14,7 +15,7 @@ class PortPainter extends CustomPainter{PortPainter(this.image,this.soft,this.sh
 
 
 /// Shared shader program; each renderer owns its own shader.
-/// Scene textures are borrowed from the host and must outlive paint.
+/// Renderers retain independent scene texture handles.
 class FMGlassEngine implements FMEngine {
   ui.FragmentProgram? _program;
   bool _disposed = false;
@@ -54,13 +55,18 @@ class FMGlassRenderer implements FMAnimatedRenderer {
     _spring.advance(seconds * _speed, mass: optics['mass']!,
       stiffness: optics['stiffness']!, damping: optics['damping']!);
   }
-  ui.Image? _scene, _soft, _environment;
+  FMSceneTextures? _textures;
   bool _dark = false;
   final optics = specs.map((k,v) => MapEntry(k,v[3]));
   final lighting = {...dualSpecs.map((k,v)=>MapEntry(k,v[3])),
     ...adaptiveSpecs.map((k,v)=>MapEntry(k,v[3])), 'bottomReflection': .75};
   void setScene(ui.Image scene, ui.Image soft, ui.Image environment, {bool dark = false}) {
-    _scene = scene; _soft = soft; _environment = environment; _dark = dark;
+    if (_disposed) throw StateError('Renderer disposed');
+    final next = FMSceneTextures(scene, soft, environment);
+    final previous = _textures;
+    _textures = next;
+    _dark = dark;
+    previous?.dispose();
   }
   @override
   void attach() {
@@ -78,14 +84,14 @@ class FMGlassRenderer implements FMAnimatedRenderer {
   }
   @override
   void paint(Canvas canvas, Size size) {
-    final scene = _scene, soft = _soft, environment = _environment;
-    if (!_attached || _disposed || scene == null || soft == null || environment == null) return;
+    final textures = _textures;
+    if (!_attached || _disposed || textures == null) return;
     final p = {...optics, for(final e in thinDefaults.entries)
       e.key: (optics[e.key]! + e.value - specs[e.key]![3]).clamp(specs[e.key]![0], specs[e.key]![1]).toDouble()};
-    PortPainter(scene, soft, _shader, p, _spring.value, _dark, 0, environment, 0, 5, lighting).paint(canvas,size);
+    PortPainter(textures.scene, textures.soft, _shader, p, _spring.value, _dark, 0, textures.environment, 0, 5, lighting).paint(canvas,size);
   }
   @override
-  void detach() { _attached = false; _scene = null; _soft = null; _environment = null; }
+  void detach() { _attached = false; _textures?.dispose(); _textures = null; }
   @override
   void dispose() { if (_disposed) return; detach(); _disposed = true; _shader.dispose(); }
 }
