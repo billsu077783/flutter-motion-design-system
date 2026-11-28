@@ -6,6 +6,8 @@ import 'runtime.dart';
 import 'glass_engine.dart';
 import 'scene_texture.dart';
 import 'fm_button.dart';
+import 'preview_environment.dart';
+import 'preview_shell.dart';
 
 class FMButtonPreview extends StatefulWidget {
   const FMButtonPreview({super.key});
@@ -48,15 +50,7 @@ class _FMButtonPreviewState extends State<FMButtonPreview> with TickerProviderSt
       final picture = recorder.endRecording();
       try { scene = await picture.toImage(1024, 640); } finally { picture.dispose(); }
       soft = await fmBlurTexture(scene, math.sqrt(25 + .08*.08*81)*3.2);
-      final rec = ui.PictureRecorder();
-      final c = Canvas(rec);
-      c.drawRect(const Rect.fromLTWH(0, 0, 256, 256), Paint()..shader = ui.Gradient.linear(
-        Offset.zero, const Offset(0, 256), const [Color(0xffe8f3ff), Color(0xff849bb8), Color(0xffdbe8fa)]));
-      for (final box in [const Rect.fromLTWH(12,18,232,38), const Rect.fromLTWH(180,72,42,150), const Rect.fromLTWH(20,208,170,24)]) {
-        c.drawRRect(RRect.fromRectAndRadius(box, const Radius.circular(12)), Paint()..color = const Color(0xfff9fcff)..maskFilter = const MaskFilter.blur(BlurStyle.normal,7));
-      }
-      final pic = rec.endRecording();
-      try { environment = await pic.toImage(256, 256); } finally { pic.dispose(); }
+      environment = await fmMakeEnvironment();
       if (!mounted) return;
       final sceneImage = scene;
       final softImage = soft;
@@ -118,18 +112,11 @@ class _FMButtonPreviewState extends State<FMButtonPreview> with TickerProviderSt
     onPressed: action, child: Text(label));
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    backgroundColor: const Color(0xff0b1119),
-    body: SafeArea(child: Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 960),
-      child: ListView(padding: const EdgeInsets.fromLTRB(20,16,20,32), children: [
-        Row(children: [control('< INDEX', () => Navigator.of(context).maybePop()), const Spacer(),
-          const Text('FMDS / v0.2.0', style: TextStyle(color: Color(0xff91a2b6), fontSize: 12))]),
-        const SizedBox(height: 16), const Divider(color: Color(0xff293746)), const SizedBox(height: 16),
-        const Text('02 / COMPONENT PREVIEW', style: TextStyle(color: Color(0xff78e4d0), letterSpacing: 2, fontSize: 11)),
-        const SizedBox(height: 8),
-        const Text('Button', style: TextStyle(fontSize: 38, fontWeight: FontWeight.w700)),
-        const Text('GLASS 1.0 / OPTICAL BASELINE 0.4.11', style: TextStyle(color: Color(0xff91a2b6), fontSize: 11)),
-        const SizedBox(height: 24),
+  Widget build(BuildContext context) => FMPreviewShell(
+      section: '02 / COMPONENT PREVIEW', title: 'Button',
+      subtitle: 'GLASS 1.0 / OPTICAL BASELINE 0.4.11',
+      back: control('< INDEX', () => Navigator.of(context).maybePop()),
+      children: [
         const Text('01 / LIVE COMPONENT', style: TextStyle(color: Color(0xff78e4d0), fontSize: 12)),
         const SizedBox(height: 10),
         Container(padding: const EdgeInsets.all(12), decoration: BoxDecoration(color: const Color(0xff101b26),
@@ -142,7 +129,7 @@ class _FMButtonPreviewState extends State<FMButtonPreview> with TickerProviderSt
               child: Stack(fit: StackFit.expand, children: [
                 RawImage(image: background, fit: BoxFit.fill),
                 LayoutBuilder(builder: (context, constraints) => FMButton(runtime: runtime!,
-                  interactionInsets: EdgeInsets.symmetric(horizontal: constraints.maxWidth * 36 / 320, vertical: constraints.maxHeight * 67 / 200),
+                  interactionInsets: engine.geometry.interactionInsets(constraints.biggest),
                   parameters: FMParameters(reducedMotion: reduced),
                   onPressed: enabled ? () => setState(() => taps++) : null,
                   child: Center(child: Text('Press me', style: TextStyle(fontSize: 14, color: enabled ? (dark ? Colors.white : const Color(0xff172337)) : Colors.grey, fontWeight: FontWeight.bold))))),
@@ -157,5 +144,5 @@ class _FMButtonPreviewState extends State<FMButtonPreview> with TickerProviderSt
           ])),
         const SizedBox(height: 24),
         const Text('CONTROLLED SCENE / VISUAL REGRESSION', style: TextStyle(color: Color(0xff91a2b6), fontSize: 10, letterSpacing: 1)),
-      ])))));
+      ]);
 }

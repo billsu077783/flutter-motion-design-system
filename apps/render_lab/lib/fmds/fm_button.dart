@@ -48,11 +48,9 @@ class _FMButtonState extends State<FMButton> {
   }
 
   @override
-  Widget build(BuildContext context) => Semantics(
-    button: true, enabled: _enabled,
-    onTap: widget.onPressed,
-    child: FMComponentSurface(runtime: widget.runtime, child: Padding(
+  Widget build(BuildContext context) => FMComponentSurface(runtime: widget.runtime, child: Padding(
       padding: widget.interactionInsets,
+      child: Semantics(button: true, enabled: _enabled, onTap: widget.onPressed,
       child: FocusableActionDetector(
       enabled: _enabled,
       onFocusChange: (value) { _focused = value; _sync(); },

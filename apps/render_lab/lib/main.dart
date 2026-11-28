@@ -5,6 +5,8 @@ import 'package:flutter/scheduler.dart';
 import 'fmds/glass_engine.dart';
 import 'fmds/scene_texture.dart';
 import 'fmds/button_preview.dart';
+import 'fmds/preview_environment.dart';
+import 'fmds/preview_shell.dart';
 const fmdsVersion = String.fromEnvironment('FMDS_VERSION', defaultValue: '0.2.0');
 const fmdsEnvironment = String.fromEnvironment('FMDS_ENV', defaultValue: 'local');
 const fmdsCommit = String.fromEnvironment('FMDS_COMMIT', defaultValue: 'local');
@@ -16,15 +18,7 @@ class _Lab extends State<RenderLab> with SingleTickerProviderStateMixin{
 final p=specs.map((k,v)=>MapEntry(k,v[3]));int profile=5;bool versionCompare=false;final dual={...dualSpecs.map((k,v)=>MapEntry(k,v[3])),...adaptiveSpecs.map((k,v)=>MapEntry(k,v[3])),'bottomReflection':.75};final versionShaders=<ui.FragmentShader>[];bool get thin=>profile>0;Map<String,double> fd2Params([int? version])=>(version??profile)>0?{...p,...{for(final e in thinDefaults.entries)e.key:(p[e.key]!+e.value-specs[e.key]![3]).clamp(specs[e.key]![0],specs[e.key]![1]).toDouble()}}:Map.of(p);bool dark=false,app=false,moving=false,busy=false;double progress=0,target=0,velocity=0,phase=0;Duration last=Duration.zero;late Ticker ticker;ui.Image? image,softA,softB,environment;bool queued=false;double displayedPhase=0;bool displayedDark=false,displayedApp=false,displayedMoving=false;double fps=0;int frames=0;double frameSeconds=0;ui.FragmentShader? a,b;String? error;bool solo=false;int diagnostic=0;
 @override void initState(){super.initState();ticker=createTicker(tick);load();}
 Future<void> load() async {try{final pa=await ui.FragmentProgram.fromAsset('shaders/fd2_glass.frag');if(!mounted)return;a=pa.fragmentShader();environment=await makeEnvironment();if(!mounted){environment?.dispose();return;}await scene();}catch(e){if(mounted)setState(()=>error=e.toString());}}
-Future<ui.Image> makeEnvironment() async {
- final rec=ui.PictureRecorder();final c=Canvas(rec);
- const rect=Rect.fromLTWH(0,0,256,256);
- c.drawRect(rect,Paint()..shader=ui.Gradient.linear(const Offset(0,0),const Offset(0,256),const [Color(0xffe8f3ff),Color(0xff849bb8),Color(0xffdbe8fa)]));
- for(final box in [const Rect.fromLTWH(12,18,232,38),const Rect.fromLTWH(180,72,42,150),const Rect.fromLTWH(20,208,170,24)]){
- c.drawRRect(RRect.fromRectAndRadius(box,const Radius.circular(12)),Paint()..color=const Color(0xfff9fcff)..maskFilter=const MaskFilter.blur(BlurStyle.normal,7));
- }
- final pic=rec.endRecording();try{return await pic.toImage(256,256);}finally{pic.dispose();}
-}
+Future<ui.Image> makeEnvironment() => fmMakeEnvironment();
 Future<void> scene() async {if(busy){queued=true;return;}busy=true;final capturePhase=phase,captureDark=dark,captureApp=app,captureMoving=moving;final sigma=p['blur']!;final rough=p['roughness']!;final rec=ui.PictureRecorder();final c=Canvas(rec);c.scale(3.2);final paint=Paint();void rect(double x,double y,double w,double h,Color color){c.drawRect(Rect.fromLTWH(x,y,w,h),paint..color=color);}void label(String s,double x,double y,double size,Color color){final t=TextPainter(text:TextSpan(text:s,style:TextStyle(fontSize:size,color:color)),textDirection:TextDirection.ltr)..layout();t.paint(c,Offset(x,y));t.dispose();}
 final colors=dark?[0xff44374d,0xff304967,0xff4d4668,0xff325b60]:[0xffe6b9ae,0xff829fc9,0xffc4b5e4,0xff85bdb8];for(int i=0;i<16;i++){rect(i*20.0,0,20,200,Color(colors[i%4]));}c.drawCircle(const Offset(96.875,81.25),43.75,paint..color=Color(dark?0xff92b6e8:0xff344968));c.drawCircle(const Offset(221.875,118.75),51.25,paint..color=Color(dark?0xffd8a56d:0xfff4dfaf));if(app){rect(0,0,320,200,Color(dark?0xff23364e:0xffedf2f8));label('Today',20,12,15,Color(dark?0xffb9d2f4:0xff23364e));for(int j=0;j<3;j++){rect(20,40+j*47.0,279,36,Color(dark?0xff405b78:0xffb7cce8));label(['Your activity','Recent messages','Discover more'][j],31,49+j*47.0,10,Color(dark?0xffffffff:0xff23364e));}}if(moving)c.drawCircle(Offset(160+math.sin(phase)*109.375,100),15,paint..color=Color(dark?0xffa9c7ff:0xffe879a0));final pic=rec.endRecording();try{final next=await pic.toImage(1024,640);ui.Image? sa,sb;try{sb=await soften(next,sigma);sa=rough==0?sb.clone():await soften(next,math.sqrt(sigma*sigma+rough*rough*81));}catch(e){next.dispose();sa?.dispose();sb?.dispose();rethrow;}if(!mounted){next.dispose();sa.dispose();sb.dispose();return;}final old=image,oa=softA,ob=softB;setState((){image=next;softA=sa;softB=sb;displayedPhase=capturePhase;displayedDark=captureDark;displayedApp=captureApp;displayedMoving=captureMoving;});WidgetsBinding.instance.addPostFrameCallback((_){old?.dispose();oa?.dispose();ob?.dispose();});}catch(e){if(mounted)setState(()=>error=e.toString());}finally{pic.dispose();busy=false;if(queued&&mounted){queued=false;scene();}}}
 Future<ui.Image> soften(ui.Image source,double sigma) => fmBlurTexture(source,sigma*3.2);
@@ -94,31 +88,11 @@ void resetParameters() {
 
 @override
 Widget build(BuildContext context) {
-  return Scaffold(
-    backgroundColor: const Color(0xff0b1119),
-    body: SafeArea(
-      child: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 960),
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
-            children: [
-              Row(children: [
-                control('< INDEX', () => Navigator.of(context).maybePop()),
-                const Spacer(),
-                const Text('FMDS / v$fmdsVersion',
-                    style: TextStyle(color: FMDSIndex.muted, fontSize: 12)),
-              ]),
-              const SizedBox(height: 16),
-              const Divider(color: FMDSIndex.line),
-              const SizedBox(height: 16),
-              const Text('01 / MATERIAL ENGINE',
-                  style: TextStyle(color: FMDSIndex.accent, letterSpacing: 2, fontSize: 11)),
-              const SizedBox(height: 8),
-              const Text('Glass', style: TextStyle(fontSize: 38, fontWeight: FontWeight.w700)),
-              const Text('ENGINE 1.0.0 / OPTICAL BASELINE 0.4.11',
-                  style: TextStyle(color: FMDSIndex.muted, fontSize: 11)),
-              const SizedBox(height: 24),
+  return FMPreviewShell(
+    section: '01 / MATERIAL ENGINE', title: 'Glass',
+    subtitle: 'ENGINE 1.0.0 / OPTICAL BASELINE 0.4.11',
+    back: control('< INDEX', () => Navigator.of(context).maybePop()),
+    children: [
               const Text('01  /  LIVE SURFACE', style: TextStyle(color: FMDSIndex.accent, fontSize: 12)),
               const SizedBox(height: 10),
               Container(
@@ -157,12 +131,7 @@ Widget build(BuildContext context) {
               const SizedBox(height: 16),
               const Text('FLUTTER SHADER / PLATFORM VALIDATION PENDING',
                   style: TextStyle(color: FMDSIndex.muted, fontSize: 10, letterSpacing: 1)),
-            ],
-          ),
-        ),
-      ),
-    ),
-  );
+            ]);
 }
 }
 class FMDSApp extends StatelessWidget {

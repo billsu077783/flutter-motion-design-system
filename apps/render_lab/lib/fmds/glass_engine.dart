@@ -5,19 +5,16 @@ import 'engine.dart';
 import 'spring.dart';
 import 'scene_texture.dart';
 
-const specs=<String,List<double>>{
-'ior':[1,2,.01,1.46],'roughness':[0,.65,.01,.08],'thickness':[0,1.5,.01,.42],'transmission':[0,1,.01,1],'envMapIntensity':[0,4,.05,1.5],'bevel':[.02,.32,.01,.16],'depth':[.05,.5,.01,.20],'tint':[0,.8,.01,0],'angle':[0,360,1,315],'exposure':[.5,2,.05,1.15],'blur':[0,18,.5,5],'rimLight':[0,1,.05,.65],'shadow':[0,.6,.02,.22],'crown':[0,.15,.005,.06],'refraction':[0,48,1,24],'highlight':[0,1.5,.05,.85],'mass':[.5,3,.1,1],'stiffness':[60,380,1,180],'damping':[4,70,1,12],'bevelWidth':[.05,.45,.01,.18],'fresnel':[0,1,.05,.65],'contrast':[0,1,.05,.22],'dispersion':[0,.3,.01,.05],'edgeHighlight':[0,2,.05,1.35],'highlightWidth':[.02,.5,.01,.18],'surfaceReflection':[0,.6,.01,.18],'ambientLift':[0,.4,.01,.10],'refractionDetail':[0,1,.05,.25]};
-const dualSpecs=<String,List<double>>{'topReflection':[0,1.5,.05,.85],'bottomReflection':[0,1.5,.05,.55],'sideReflection':[0,1.5,.05,.20],'softReflection':[0,.4,.01,.12],'surfaceCurvature':[0,.08,.005,.025],'surfaceFalloff':[0,1,.05,.65]};
-const adaptiveSpecs=<String,List<double>>{'reflectionWidth':[.5,3,.1,1.2],'reflectionFalloff':[1,4,.1,2],'adaptiveContrast':[0,1,.05,.65],'darkEdgeStrength':[0,.4,.01,.12]};
-const thinDefaults=<String,double>{'thickness':.18,'bevel':.07,'depth':.08,'crown':.015,'highlightWidth':.06,'surfaceReflection':.08,'ambientLift':.02,'shadow':.08,'contrast':.08};
-
+import 'glass_material.dart';
+export 'glass_material.dart';
 class PortPainter extends CustomPainter{PortPainter(this.image,this.soft,this.shader,this.p,this.progress,this.dark,this.model,this.environment,this.diagnostic,this.profile,this.dual,{this.componentRadius, this.componentHalfSize = const Size(124, 33)});final double? componentRadius;final Size componentHalfSize;final Map<String,double> dual;final int profile;final int diagnostic;final ui.Image image,soft,environment;final ui.FragmentShader shader;final Map<String,double> p;final double progress,model;final bool dark;@override void paint(Canvas c,Size s){final values=[s.width,s.height,progress,dark?1.0:0.0,model==0?diagnostic.toDouble():model,for(final k in ['ior','roughness','thickness','transmission','envMapIntensity','bevel','depth','tint','angle','exposure','blur','rimLight','shadow','crown','refraction','highlight','bevelWidth','fresnel','contrast','dispersion','edgeHighlight','highlightWidth','surfaceReflection','ambientLift','refractionDetail']) k=='angle'?p[k]!*math.pi/180:p[k]!];for(int i=0;i<values.length;i++){shader.setFloat(i,values[i]);}if(model==0){shader.setFloat(values.length,profile.toDouble());int j=values.length+1;for(final key in [...dualSpecs.keys,...adaptiveSpecs.keys]){shader.setFloat(j++,dual[key]!);}if(componentRadius!=null){shader.setFloat(j++,componentHalfSize.width);shader.setFloat(j++,componentHalfSize.height);shader.setFloat(j++,componentRadius!);}}shader.setImageSampler(0,image);shader.setImageSampler(1,soft);if(model==0)shader.setImageSampler(2,environment);c.drawRect(Offset.zero&s,Paint()..shader=shader);}@override bool shouldRepaint(covariant PortPainter oldDelegate)=>true;}
 
 
 /// Shared shader program; each renderer owns its own shader.
 /// Renderers retain independent scene texture handles.
 class FMGlassEngine implements FMEngine {
-  FMGlassEngine({this.spring = const FMSpringParameters(), this.geometry = const FMGlassGeometry()});
+  FMGlassEngine({this.spring = const FMSpringParameters(), this.geometry = const FMGlassGeometry(), FMGlassMaterial? material}) : material = material ?? FMGlassMaterial();
+  final FMGlassMaterial material;
   final FMGlassGeometry geometry;
   final FMSpringParameters spring;
   ui.FragmentProgram? _program;
@@ -39,7 +36,7 @@ class FMGlassEngine implements FMEngine {
     if (_disposed || program == null || !manifest.components.contains(kind)) {
       throw StateError('Glass engine unavailable for $kind');
     }
-    return FMGlassRenderer(program.fragmentShader(), spring: spring, geometry: geometry);
+    return FMGlassRenderer(program.fragmentShader(), spring: spring, geometry: geometry, material: material);
   }
   @override
   void dispose() { _disposed = true; _program = null; }
@@ -65,10 +62,16 @@ class FMGlassGeometry {
   const FMGlassGeometry({this.halfSize = const Size(124, 33), this.radius = 28.8});
   final Size halfSize;
   final double radius;
+  static const referenceSize = Size(320, 200);
+  EdgeInsets interactionInsets(Size viewport) => EdgeInsets.symmetric(
+    horizontal: viewport.width * (0.5 - halfSize.width / referenceSize.width).clamp(0.0, 0.5).toDouble(),
+    vertical: viewport.height * (0.5 - halfSize.height / referenceSize.height).clamp(0.0, 0.5),
+  );
 }
 
 class FMGlassRenderer implements FMAnimatedRenderer {
-  FMGlassRenderer(this._shader, {this.spring = const FMSpringParameters(), this.geometry = const FMGlassGeometry()});
+  FMGlassRenderer(this._shader, {this.spring = const FMSpringParameters(), this.geometry = const FMGlassGeometry(), FMGlassMaterial? material}) : material = material ?? FMGlassMaterial();
+  final FMGlassMaterial material;
   final FMGlassGeometry geometry;
   final FMSpringParameters spring;
   final ui.FragmentShader _shader;
@@ -90,12 +93,10 @@ class FMGlassRenderer implements FMAnimatedRenderer {
   }
   FMSceneTextures? _textures;
   bool _dark = false, _enabled = true;
-  final optics = Map<String, double>.unmodifiable({for (final e in specs.entries)
-    if (!const {'mass', 'stiffness', 'damping'}.contains(e.key)) e.key: e.value[3]});
+  late final optics = material.optics;
   double _material = 1, _highlight = 1, _ambient = 1;
   double _intensity(double value) => value.isFinite ? value.clamp(0.0, 2.0).toDouble() : 1;
-  final lighting = Map<String, double>.unmodifiable({...dualSpecs.map((k,v)=>MapEntry(k,v[3])),
-    ...adaptiveSpecs.map((k,v)=>MapEntry(k,v[3])), 'bottomReflection': .75});
+  late final lighting = material.lighting;
   void setScene(ui.Image scene, ui.Image soft, ui.Image environment, {bool dark = false}) {
     if (_disposed) throw StateError('Renderer disposed');
     final next = FMSceneTextures(scene, soft, environment);
