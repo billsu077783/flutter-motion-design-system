@@ -10,6 +10,8 @@ import 'preview_environment.dart';
 import 'preview_shell.dart';
 import 'backdrop_capture.dart';
 import 'backdrop_refresh.dart';
+import 'parameter_inspector.dart';
+import 'spring.dart';
 
 class FMButtonPreview extends StatefulWidget {
   const FMButtonPreview({super.key});
@@ -29,6 +31,47 @@ class _FMButtonPreviewState extends State<FMButtonPreview> with TickerProviderSt
   void changeGeometry(double width, double height) {
     setState(() { widthFactor = width; heightFactor = height; });
     runtime?.configure((renderer) { if (renderer is FMGlassRenderer) renderer.geometry = geometry; });
+  }
+  static const motionControls = [
+    FMNumericParameter('mass', 'Mass', .5, 3, 1, 25),
+    FMNumericParameter('stiffness', 'Stiffness', 60, 380, 180, 320),
+    FMNumericParameter('damping', 'Damping', 4, 70, 12, 66),
+    FMNumericParameter('animationSpeed', 'Animation speed', .25, 2, 1, 35),
+    FMNumericParameter('motionIntensity', 'Motion intensity', 0, 1, 1, 20),
+  ];
+  static const materialControls = [
+    FMNumericParameter('refraction', 'Refraction', 0, 48, 24, 48),
+    FMNumericParameter('blur', 'Blur', 0, 18, 5, 36),
+    FMNumericParameter('roughness', 'Roughness', 0, .65, .08, 65),
+    FMNumericParameter('dispersion', 'Dispersion', 0, .3, .05, 30),
+    FMNumericParameter('highlightIntensity', 'Highlight intensity', 0, 2, 1, 40),
+    FMNumericParameter('materialIntensity', 'Material intensity', 0, 2, 1, 40),
+    FMNumericParameter('ambientIntensity', 'Ambient intensity', 0, 2, 1, 40),
+  ];
+  final values = <String, double>{};
+  double value(String id, double fallback) => values[id] ?? fallback;
+  double get blurSigma => math.sqrt(math.pow(value('blur', 5), 2) + math.pow(value('roughness', .08), 2) * 81);
+  void applyParameters() {
+    runtime?.configure((renderer) {
+      if (renderer is FMGlassRenderer) {
+        renderer.setMaterial(FMGlassMaterial(overrides: {
+          for (final key in [FMGlassParameter.refraction, FMGlassParameter.blur,
+            FMGlassParameter.roughness, FMGlassParameter.dispersion])
+            if (values.containsKey(key.name)) key: values[key.name]!,
+        }));
+        renderer.spring = FMSpringParameters(mass: value('mass', 1),
+          stiffness: value('stiffness', 180), damping: value('damping', 12));
+      }
+    });
+  }
+  void changeParameter(String id, double next) {
+    setState(() => values[id] = next);
+    applyParameters();
+  }
+  Future<void> finishParameter(String id, double next) async {
+    if (id == 'blur' || id == 'roughness') {
+      if (liveBackdrop) { await captureBackdrop(); } else { await load(); }
+    }
   }
   bool capturing = false;
   bool liveBackdrop = false;
@@ -64,7 +107,7 @@ class _FMButtonPreviewState extends State<FMButtonPreview> with TickerProviderSt
       canvas.drawCircle(const Offset(221.875, 118.75), 51.25, Paint()..color = Color(mode ? 0xffd8a56d : 0xfff4dfaf));
       final picture = recorder.endRecording();
       try { scene = await picture.toImage(1024, 640); } finally { picture.dispose(); }
-      soft = await fmBlurTexture(scene, math.sqrt(25 + .08*.08*81)*3.2);
+      soft = await fmBlurTexture(scene, blurSigma * 3.2);
       environment = await fmMakeEnvironment();
       if (!mounted) return;
       final sceneImage = scene;
@@ -118,7 +161,7 @@ class _FMButtonPreviewState extends State<FMButtonPreview> with TickerProviderSt
     FMSceneTextures? next;
     try {
       next = await backdropCapture.capture(environment: textures!.environment,
-        sigma: 5 * 3.2, pixelRatio: 2);
+        sigma: blurSigma * 3.2, pixelRatio: 2);
       if (!mounted || next == null) return;
       final previous = textures;
       textures = next;
@@ -180,7 +223,9 @@ class _FMButtonPreviewState extends State<FMButtonPreview> with TickerProviderSt
                   }
                   return FMButton(runtime: runtime!,
                   interactionInsets: geometry.interactionInsets(constraints.biggest),
-                  parameters: FMParameters(reducedMotion: reduced),
+                  parameters: FMParameters(reducedMotion: reduced, animationSpeed: value('animationSpeed', 1),
+                    motionIntensity: value('motionIntensity', 1), materialIntensity: value('materialIntensity', 1),
+                    highlightIntensity: value('highlightIntensity', 1), ambientIntensity: value('ambientIntensity', 1)),
                   onPressed: enabled ? () => setState(() => taps++) : null,
                   child: Center(child: Text('Press me', style: TextStyle(fontSize: 14, color: enabled ? (dark ? Colors.white : const Color(0xff172337)) : Colors.grey, fontWeight: FontWeight.bold))));
                 }),
@@ -202,6 +247,16 @@ class _FMButtonPreviewState extends State<FMButtonPreview> with TickerProviderSt
             Slider(value: heightFactor, min: .5, max: 2, onChanged: (value) => changeGeometry(widthFactor, value)),
             const SizedBox(height: 12), Text('ACTIVATIONS / $taps', style: const TextStyle(color: Color(0xff91a2b6), fontSize: 11)),
           ])),
+        FMParameterInspector(title: 'Motion', parameters: motionControls, values: values,
+          enabled: runtime != null && !loading && !capturing, onChanged: changeParameter),
+        FMParameterInspector(title: 'Material', parameters: materialControls, values: values,
+          enabled: runtime != null && !loading && !capturing, onChanged: changeParameter,
+          onChangeEnd: finishParameter),
+        control('Reset parameters', runtime == null || loading || capturing ? null : () {
+          setState(() => values.clear());
+          applyParameters();
+          if (liveBackdrop) { captureBackdrop(); } else { load(); }
+        }),
         const SizedBox(height: 24),
         const Text('CONTROLLED SCENE / VISUAL REGRESSION', style: TextStyle(color: Color(0xff91a2b6), fontSize: 10, letterSpacing: 1)),
       ]);

@@ -91,9 +91,9 @@ class FMGlassGeometry {
 
 class FMGlassRenderer implements FMAnimatedRenderer {
   FMGlassRenderer(this._shader, {this.spring = const FMSpringParameters(), this.geometry = const FMGlassGeometry(), FMGlassMaterial? material}) : material = material ?? FMGlassMaterial();
-  final FMGlassMaterial material;
+  FMGlassMaterial material;
   FMGlassGeometry geometry;
-  final FMSpringParameters spring;
+  FMSpringParameters spring;
   final ui.FragmentShader _shader;
   bool _attached = false, _disposed = false;
   final FMSpring _spring = FMSpring();
@@ -113,10 +113,17 @@ class FMGlassRenderer implements FMAnimatedRenderer {
   }
   FMSceneTextures? _textures;
   bool _dark = false, _enabled = true;
-  late final optics = material.optics;
+  late Map<String, double> optics = material.optics;
   double _material = 1, _highlight = 1, _ambient = 1;
   double _intensity(double value) => value.isFinite ? value.clamp(0.0, 2.0).toDouble() : 1;
-  late final lighting = material.lighting;
+  late Map<String, double> lighting = material.lighting;
+  void setMaterial(FMGlassMaterial value) {
+    if (_disposed) throw StateError('Renderer disposed');
+    material = value;
+    optics = value.optics;
+    lighting = value.lighting;
+    _effectiveOptics = null;
+  }
   void setScene(ui.Image scene, ui.Image soft, ui.Image environment, {bool dark = false}) {
     if (_disposed) throw StateError('Renderer disposed');
     final next = FMSceneTextures(scene, soft, environment);
