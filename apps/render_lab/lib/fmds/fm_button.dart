@@ -7,11 +7,13 @@ import 'runtime.dart';
 /// First interaction component. Host supplies an initialized runtime and size.
 class FMButton extends StatefulWidget {
   const FMButton({super.key, required this.runtime, required this.child,
-    required this.onPressed, this.parameters = const FMParameters()});
+    required this.onPressed, this.parameters = const FMParameters(), this.interactionInsets = EdgeInsets.zero});
   final FMComponentRuntime runtime;
   final Widget child;
   final VoidCallback? onPressed;
   final FMParameters parameters;
+  /// Insets separating the material canvas from the interactive content.
+  final EdgeInsets interactionInsets;
 
   @override
   State<FMButton> createState() => _FMButtonState();
@@ -49,7 +51,9 @@ class _FMButtonState extends State<FMButton> {
   Widget build(BuildContext context) => Semantics(
     button: true, enabled: _enabled,
     onTap: widget.onPressed,
-    child: FocusableActionDetector(
+    child: FMComponentSurface(runtime: widget.runtime, child: Padding(
+      padding: widget.interactionInsets,
+      child: FocusableActionDetector(
       enabled: _enabled,
       onFocusChange: (value) { _focused = value; _sync(); },
       onShowHoverHighlight: (value) { _hovered = value; _sync(); },
@@ -70,8 +74,9 @@ class _FMButtonState extends State<FMButton> {
         onTapUp: _enabled ? (_) => _press(false) : null,
         onTapCancel: _enabled ? () => _press(false) : null,
         onTap: widget.onPressed,
-        child: FMComponentSurface(runtime: widget.runtime, child: widget.child),
+        child: widget.child,
       ),
     ),
+    )),
   );
 }
