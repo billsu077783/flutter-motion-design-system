@@ -46,7 +46,7 @@ uniform sampler2D softScene;
 uniform sampler2D environmentMap;
 out vec4 fragColor;
 float sd(vec2 p,vec2 b,float r){vec2 q=abs(p)-b+r;return length(max(q,0.0))+min(max(q.x,q.y),0.0)-r;}
-vec2 bounds(){return max(vec2(1.),componentHalfSize*(1.-.035*clamp(progress,0.,1.)));}
+vec2 bounds(){return max(vec2(1.),componentHalfSize*(1.-.14*clamp(progress,-.2,1.2)));}
 float radius(){return clamp(componentRadius,0.,min(bounds().x,bounds().y));}
 float heightAt(vec2 p){
  float d=sd(p,bounds(),radius());
