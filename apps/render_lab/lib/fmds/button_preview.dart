@@ -62,18 +62,34 @@ class _FMButtonPreviewState extends State<FMButtonPreview> with TickerProviderSt
       final softImage = soft;
       final environmentImage = environment;
       final previousTextures = textures;
-      final previousRuntime = runtime;
       final previousBackground = background;
       final owned = FMSceneTextures(sceneImage, softImage, environmentImage);
       textures = owned;
-      next = FMComponentRuntime(kind: FMComponentKind.button, engine: engine, vsync: this,
-        configureRenderer: (renderer) {
-          if (renderer is FMGlassRenderer) renderer.setScene(owned.scene, owned.soft, owned.environment, dark: mode);
-        });
-      setState(() { runtime = next; background = sceneImage.clone(); });
+      try {
+        if (runtime == null) {
+          next = FMComponentRuntime(kind: FMComponentKind.button, engine: engine, vsync: this,
+            configureRenderer: (renderer) {
+              final current = textures;
+              if (renderer is FMGlassRenderer && current != null) {
+                renderer.setScene(current.scene, current.soft, current.environment, dark: dark);
+              }
+            });
+        } else {
+          runtime!.refreshResources();
+        }
+      } catch (_) {
+        textures = previousTextures;
+        owned.dispose();
+        rethrow;
+      }
+      setState(() {
+        runtime = next ?? runtime;
+        background = sceneImage.clone();
+      });
       next = null;
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        previousRuntime?.dispose(); previousBackground?.dispose(); previousTextures?.dispose();
+        previousBackground?.dispose();
+        previousTextures?.dispose();
       });
     } catch (e) {
       if (mounted) setState(() => error = e.toString());
