@@ -43,6 +43,20 @@ class FMGlassEngine implements FMEngine {
   void dispose() { _disposed = true; _program = null; }
 }
 
+/// Disabled material profile, applied to a fresh effective parameter map.
+Map<String, double> fmGlassDisabledOptics(Map<String, double> normal) {
+  final p = Map<String, double>.of(normal);
+  const factors = {'refraction': .35, 'edgeHighlight': .30,
+    'surfaceReflection': .40, 'envMapIntensity': .50,
+    'dispersion': 0.0, 'shadow': .50};
+  for (final entry in factors.entries) {
+    p[entry.key] = p[entry.key]! * entry.value;
+  }
+  p['roughness'] = math.max(p['roughness']!, .22);
+  p['tint'] = math.max(p['tint']!, .18);
+  return p;
+}
+
 class FMGlassRenderer implements FMAnimatedRenderer {
   FMGlassRenderer(this._shader, {this.spring = const FMSpringParameters()});
   final FMSpringParameters spring;
@@ -64,7 +78,7 @@ class FMGlassRenderer implements FMAnimatedRenderer {
     }
   }
   FMSceneTextures? _textures;
-  bool _dark = false;
+  bool _dark = false, _enabled = true;
   final optics = {for (final e in specs.entries)
     if (!const {'mass', 'stiffness', 'damping'}.contains(e.key)) e.key: e.value[3]};
   double _material = 1, _highlight = 1, _ambient = 1;
@@ -88,6 +102,7 @@ class FMGlassRenderer implements FMAnimatedRenderer {
   Size measure(BoxConstraints constraints, Size contentSize) => constraints.constrain(contentSize);
   @override
   void update(FMComponentState state, FMParameters parameters) {
+    _enabled = state.enabled;
     _material = _intensity(parameters.materialIntensity);
     _highlight = _intensity(parameters.highlightIntensity);
     _ambient = _intensity(parameters.ambientIntensity);
@@ -99,7 +114,7 @@ class FMGlassRenderer implements FMAnimatedRenderer {
       _releasePending = false;
       _spring.target = target;
     }
-    if (parameters.reducedMotion) _spring.snap(target);
+    if (parameters.reducedMotion || !state.enabled) _spring.snap(target);
   }
   @override
   void paint(Canvas canvas, Size size) {
@@ -114,7 +129,7 @@ class FMGlassRenderer implements FMAnimatedRenderer {
       p[key] = (p[key]! * _highlight).clamp(specs[key]![0], specs[key]![1]).toDouble();
     }
     p['ambientLift'] = (p['ambientLift']! * _ambient).clamp(0.0, specs['ambientLift']![1]).toDouble();
-    PortPainter(textures.scene, textures.soft, _shader, p, _spring.value, _dark, 0, textures.environment, 0, 5, lighting, componentRadius: 28.8).paint(canvas,size);
+    PortPainter(textures.scene, textures.soft, _shader, _enabled ? p : fmGlassDisabledOptics(p), _spring.value, _dark, 0, textures.environment, 0, 5, lighting, componentRadius: 28.8).paint(canvas,size);
   }
   @override
   void detach() { _attached = false; _textures?.dispose(); _textures = null; }
