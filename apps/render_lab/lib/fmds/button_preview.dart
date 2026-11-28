@@ -1,4 +1,5 @@
 import 'dart:ui' as ui;
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'engine.dart';
 import 'runtime.dart';
@@ -37,19 +38,23 @@ class _FMButtonPreviewState extends State<FMButtonPreview> with TickerProviderSt
       await engine.initialize();
       if (!mounted) return;
       final recorder = ui.PictureRecorder();
-      final canvas = Canvas(recorder);
+      final canvas = Canvas(recorder)..scale(3.2);
       final colors = mode ? const [Color(0xff44374d), Color(0xff304967), Color(0xff4d4668), Color(0xff325b60)] : const [Color(0xffe6b9ae), Color(0xff829fc9), Color(0xffc4b5e4), Color(0xff85bdb8)];
-      for (var i = 0; i < 8; i++) {
-        canvas.drawRect(Rect.fromLTWH(i * 60.0, 0, 60, 240), Paint()..color = colors[i % 4]);
+      for (var i = 0; i < 16; i++) {
+        canvas.drawRect(Rect.fromLTWH(i * 20.0, 0, 20, 200), Paint()..color = colors[i % 4]);
       }
-      canvas.drawCircle(const Offset(160, 120), 54, Paint()..color = const Color(0xff344968));
+      canvas.drawCircle(const Offset(96.875, 81.25), 43.75, Paint()..color = Color(mode ? 0xff92b6e8 : 0xff344968));
+      canvas.drawCircle(const Offset(221.875, 118.75), 51.25, Paint()..color = Color(mode ? 0xffd8a56d : 0xfff4dfaf));
       final picture = recorder.endRecording();
-      try { scene = await picture.toImage(480, 240); } finally { picture.dispose(); }
-      soft = await fmBlurTexture(scene, 10);
+      try { scene = await picture.toImage(1024, 640); } finally { picture.dispose(); }
+      soft = await fmBlurTexture(scene, math.sqrt(25 + .08*.08*81)*3.2);
       final rec = ui.PictureRecorder();
       final c = Canvas(rec);
       c.drawRect(const Rect.fromLTWH(0, 0, 256, 256), Paint()..shader = ui.Gradient.linear(
         Offset.zero, const Offset(0, 256), const [Color(0xffe8f3ff), Color(0xff849bb8), Color(0xffdbe8fa)]));
+      for (final box in [const Rect.fromLTWH(12,18,232,38), const Rect.fromLTWH(180,72,42,150), const Rect.fromLTWH(20,208,170,24)]) {
+        c.drawRRect(RRect.fromRectAndRadius(box, const Radius.circular(12)), Paint()..color = const Color(0xfff9fcff)..maskFilter = const MaskFilter.blur(BlurStyle.normal,7));
+      }
       final pic = rec.endRecording();
       try { environment = await pic.toImage(256, 256); } finally { pic.dispose(); }
       if (!mounted) return;
@@ -90,29 +95,49 @@ class _FMButtonPreviewState extends State<FMButtonPreview> with TickerProviderSt
     super.dispose();
   }
 
+  Widget control(String label, VoidCallback? action) => OutlinedButton(
+    style: OutlinedButton.styleFrom(foregroundColor: const Color(0xffe5edf5),
+      side: const BorderSide(color: Color(0xff293746)),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6))),
+    onPressed: action, child: Text(label));
+
   @override
   Widget build(BuildContext context) => Scaffold(
     backgroundColor: const Color(0xff0b1119),
-    appBar: AppBar(automaticallyImplyLeading: false, title: Row(children: [TextButton(onPressed: () => Navigator.of(context).maybePop(), child: const Text('< INDEX')), const Spacer(), const Text('FMButton / Glass', style: TextStyle(fontSize: 16))])),
-    body: Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 720),
-      child: ListView(padding: const EdgeInsets.all(20), children: [
-        const Text('02 / COMPONENT PREVIEW', style: TextStyle(color: Color(0xff78e4d0), letterSpacing: 2)),
-        const SizedBox(height: 12),
-        const Text('Button', style: TextStyle(fontSize: 36, fontWeight: FontWeight.bold)),
-        const Text('GLASS 1.0 / CONTROLLED BACKDROP / LIVE RUNTIME'),
+    body: SafeArea(child: Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 960),
+      child: ListView(padding: const EdgeInsets.fromLTRB(20,16,20,32), children: [
+        Row(children: [control('< INDEX', () => Navigator.of(context).maybePop()), const Spacer(),
+          const Text('FMDS / v0.2.0', style: TextStyle(color: Color(0xff91a2b6), fontSize: 12))]),
+        const SizedBox(height: 16), const Divider(color: Color(0xff293746)), const SizedBox(height: 16),
+        const Text('02 / COMPONENT PREVIEW', style: TextStyle(color: Color(0xff78e4d0), letterSpacing: 2, fontSize: 11)),
+        const SizedBox(height: 8),
+        const Text('Button', style: TextStyle(fontSize: 38, fontWeight: FontWeight.w700)),
+        const Text('GLASS 1.0 / OPTICAL BASELINE 0.4.11', style: TextStyle(color: Color(0xff91a2b6), fontSize: 11)),
         const SizedBox(height: 24),
-        if (error != null) Text(error!) else if (runtime == null) const LinearProgressIndicator()
-        else Center(child: SizedBox(width: 280, height: 120, child: Stack(fit: StackFit.expand, children: [
-          RawImage(image: background, fit: BoxFit.fill),
-          FMButton(runtime: runtime!, parameters: FMParameters(reducedMotion: reduced),
-            onPressed: enabled ? () => setState(() => taps++) : null,
-            child: Center(child: Text('Press me', style: TextStyle(color: enabled ? (dark ? Colors.white : const Color(0xff172337)) : Colors.grey, fontWeight: FontWeight.bold)))),
-        ]))),
-        const SizedBox(height: 20),
-        Text('ACTIVATIONS / $taps'),
-        SwitchListTile(title: const Text('Dark backdrop'), value: dark, onChanged: loading ? null : (v) { setState(() => dark = v); load(); }),
-        SwitchListTile(title: const Text('Enabled'), value: enabled, onChanged: (v) => setState(() => enabled = v)),
-        SwitchListTile(title: const Text('Reduced motion'), value: reduced, onChanged: (v) => setState(() => reduced = v)),
-        const Text('Press and hold, release, or use Tab and Enter. Background is a controlled texture, not live screen capture.'),
-      ]))));
+        const Text('01 / LIVE COMPONENT', style: TextStyle(color: Color(0xff78e4d0), fontSize: 12)),
+        const SizedBox(height: 10),
+        Container(padding: const EdgeInsets.all(12), decoration: BoxDecoration(color: const Color(0xff101b26),
+          border: Border.all(color: const Color(0xff293746)), borderRadius: BorderRadius.circular(8)),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            const Text('Button / spring feedback', style: TextStyle(fontSize: 13)),
+            const SizedBox(height: 4),
+            if (error != null) Text(error!) else if (runtime == null) const LinearProgressIndicator()
+            else AspectRatio(aspectRatio: 1.6, child: ClipRRect(borderRadius: BorderRadius.circular(8),
+              child: Stack(fit: StackFit.expand, children: [
+                RawImage(image: background, fit: BoxFit.fill),
+                FMButton(runtime: runtime!, parameters: FMParameters(reducedMotion: reduced),
+                  onPressed: enabled ? () => setState(() => taps++) : null,
+                  child: Center(child: Text('Press me', style: TextStyle(fontSize: 14, color: enabled ? (dark ? Colors.white : const Color(0xff172337)) : Colors.grey, fontWeight: FontWeight.bold)))),
+              ]))),
+            const SizedBox(height: 12),
+            Wrap(spacing: 8, runSpacing: 8, children: [
+              control(dark ? 'Dark' : 'Light', loading ? null : () { setState(() => dark = !dark); load(); }),
+              control(enabled ? 'Enabled' : 'Disabled', () => setState(() => enabled = !enabled)),
+              control(reduced ? 'Reduced motion' : 'Full motion', () => setState(() => reduced = !reduced)),
+            ]),
+            const SizedBox(height: 12), Text('ACTIVATIONS / $taps', style: const TextStyle(color: Color(0xff91a2b6), fontSize: 11)),
+          ])),
+        const SizedBox(height: 24),
+        const Text('CONTROLLED SCENE / VISUAL REGRESSION', style: TextStyle(color: Color(0xff91a2b6), fontSize: 10, letterSpacing: 1)),
+      ])))));
 }
