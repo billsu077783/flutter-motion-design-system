@@ -79,6 +79,13 @@ class FMComponentRuntime extends ChangeNotifier {
     }
   }
 
+  /// Refresh external renderer resources without replacing component state.
+  void refreshResources() {
+    _checkAlive();
+    configureRenderer?.call(_renderer);
+    notifyListeners();
+  }
+
   void update(FMComponentState state, FMParameters parameters) {
     _checkAlive();
     _renderer.update(state, parameters);
