@@ -17,6 +17,8 @@ class PortPainter extends CustomPainter{PortPainter(this.image,this.soft,this.sh
 /// Shared shader program; each renderer owns its own shader.
 /// Renderers retain independent scene texture handles.
 class FMGlassEngine implements FMEngine {
+  FMGlassEngine({this.spring = const FMSpringParameters()});
+  final FMSpringParameters spring;
   ui.FragmentProgram? _program;
   bool _disposed = false;
   @override
@@ -35,14 +37,15 @@ class FMGlassEngine implements FMEngine {
     if (_disposed || program == null || !manifest.components.contains(kind)) {
       throw StateError('Glass engine unavailable for $kind');
     }
-    return FMGlassRenderer(program.fragmentShader());
+    return FMGlassRenderer(program.fragmentShader(), spring: spring);
   }
   @override
   void dispose() { _disposed = true; _program = null; }
 }
 
 class FMGlassRenderer implements FMAnimatedRenderer {
-  FMGlassRenderer(this._shader);
+  FMGlassRenderer(this._shader, {this.spring = const FMSpringParameters()});
+  final FMSpringParameters spring;
   final ui.FragmentShader _shader;
   bool _attached = false, _disposed = false;
   final FMSpring _spring = FMSpring();
@@ -52,12 +55,15 @@ class FMGlassRenderer implements FMAnimatedRenderer {
   @override
   void advance(double seconds) {
     if (!_attached || _disposed) return;
-    _spring.advance(seconds * _speed, mass: optics['mass']!,
-      stiffness: optics['stiffness']!, damping: optics['damping']!);
+    _spring.advance(seconds * _speed, mass: spring.mass,
+      stiffness: spring.stiffness, damping: spring.damping);
   }
   FMSceneTextures? _textures;
   bool _dark = false;
-  final optics = specs.map((k,v) => MapEntry(k,v[3]));
+  final optics = {for (final e in specs.entries)
+    if (!const {'mass', 'stiffness', 'damping'}.contains(e.key)) e.key: e.value[3]};
+  double _material = 1, _highlight = 1, _ambient = 1;
+  double _intensity(double value) => value.isFinite ? value.clamp(0.0, 2.0).toDouble() : 1;
   final lighting = {...dualSpecs.map((k,v)=>MapEntry(k,v[3])),
     ...adaptiveSpecs.map((k,v)=>MapEntry(k,v[3])), 'bottomReflection': .75};
   void setScene(ui.Image scene, ui.Image soft, ui.Image environment, {bool dark = false}) {
@@ -77,6 +83,9 @@ class FMGlassRenderer implements FMAnimatedRenderer {
   Size measure(BoxConstraints constraints, Size contentSize) => constraints.constrain(contentSize);
   @override
   void update(FMComponentState state, FMParameters parameters) {
+    _material = _intensity(parameters.materialIntensity);
+    _highlight = _intensity(parameters.highlightIntensity);
+    _ambient = _intensity(parameters.ambientIntensity);
     _speed = parameters.animationSpeed.isFinite ? parameters.animationSpeed.clamp(0.1, 4.0).toDouble() : 1;
     final target = state.enabled && state.pressed ? parameters.motionIntensity.clamp(0.0,1.0).toDouble() : 0.0;
     _spring.target = target;
@@ -88,6 +97,13 @@ class FMGlassRenderer implements FMAnimatedRenderer {
     if (!_attached || _disposed || textures == null) return;
     final p = {...optics, for(final e in thinDefaults.entries)
       e.key: (optics[e.key]! + e.value - specs[e.key]![3]).clamp(specs[e.key]![0], specs[e.key]![1]).toDouble()};
+    for (final key in ['refraction', 'dispersion']) {
+      p[key] = (p[key]! * _material).clamp(specs[key]![0], specs[key]![1]).toDouble();
+    }
+    for (final key in ['highlight', 'edgeHighlight', 'rimLight']) {
+      p[key] = (p[key]! * _highlight).clamp(specs[key]![0], specs[key]![1]).toDouble();
+    }
+    p['ambientLift'] = (p['ambientLift']! * _ambient).clamp(0.0, specs['ambientLift']![1]).toDouble();
     PortPainter(textures.scene, textures.soft, _shader, p, _spring.value, _dark, 0, textures.environment, 0, 5, lighting).paint(canvas,size);
   }
   @override
