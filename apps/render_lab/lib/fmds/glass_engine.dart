@@ -11,7 +11,7 @@ const dualSpecs=<String,List<double>>{'topReflection':[0,1.5,.05,.85],'bottomRef
 const adaptiveSpecs=<String,List<double>>{'reflectionWidth':[.5,3,.1,1.2],'reflectionFalloff':[1,4,.1,2],'adaptiveContrast':[0,1,.05,.65],'darkEdgeStrength':[0,.4,.01,.12]};
 const thinDefaults=<String,double>{'thickness':.18,'bevel':.07,'depth':.08,'crown':.015,'highlightWidth':.06,'surfaceReflection':.08,'ambientLift':.02,'shadow':.08,'contrast':.08};
 
-class PortPainter extends CustomPainter{PortPainter(this.image,this.soft,this.shader,this.p,this.progress,this.dark,this.model,this.environment,this.diagnostic,this.profile,this.dual,{this.componentRadius});final double? componentRadius;final Map<String,double> dual;final int profile;final int diagnostic;final ui.Image image,soft,environment;final ui.FragmentShader shader;final Map<String,double> p;final double progress,model;final bool dark;@override void paint(Canvas c,Size s){final values=[s.width,s.height,progress,dark?1.0:0.0,model==0?diagnostic.toDouble():model,for(final k in ['ior','roughness','thickness','transmission','envMapIntensity','bevel','depth','tint','angle','exposure','blur','rimLight','shadow','crown','refraction','highlight','bevelWidth','fresnel','contrast','dispersion','edgeHighlight','highlightWidth','surfaceReflection','ambientLift','refractionDetail']) k=='angle'?p[k]!*math.pi/180:p[k]!];for(int i=0;i<values.length;i++){shader.setFloat(i,values[i]);}if(model==0){shader.setFloat(values.length,profile.toDouble());int j=values.length+1;for(final key in [...dualSpecs.keys,...adaptiveSpecs.keys]){shader.setFloat(j++,dual[key]!);}if(componentRadius!=null){shader.setFloat(j++,s.width/2);shader.setFloat(j++,s.height/2);shader.setFloat(j++,componentRadius!);}}shader.setImageSampler(0,image);shader.setImageSampler(1,soft);if(model==0)shader.setImageSampler(2,environment);c.drawRect(Offset.zero&s,Paint()..shader=shader);}@override bool shouldRepaint(covariant PortPainter oldDelegate)=>true;}
+class PortPainter extends CustomPainter{PortPainter(this.image,this.soft,this.shader,this.p,this.progress,this.dark,this.model,this.environment,this.diagnostic,this.profile,this.dual,{this.componentRadius});final double? componentRadius;final Map<String,double> dual;final int profile;final int diagnostic;final ui.Image image,soft,environment;final ui.FragmentShader shader;final Map<String,double> p;final double progress,model;final bool dark;@override void paint(Canvas c,Size s){final values=[s.width,s.height,progress,dark?1.0:0.0,model==0?diagnostic.toDouble():model,for(final k in ['ior','roughness','thickness','transmission','envMapIntensity','bevel','depth','tint','angle','exposure','blur','rimLight','shadow','crown','refraction','highlight','bevelWidth','fresnel','contrast','dispersion','edgeHighlight','highlightWidth','surfaceReflection','ambientLift','refractionDetail']) k=='angle'?p[k]!*math.pi/180:p[k]!];for(int i=0;i<values.length;i++){shader.setFloat(i,values[i]);}if(model==0){shader.setFloat(values.length,profile.toDouble());int j=values.length+1;for(final key in [...dualSpecs.keys,...adaptiveSpecs.keys]){shader.setFloat(j++,dual[key]!);}if(componentRadius!=null){shader.setFloat(j++,s.width/2-16);shader.setFloat(j++,s.height/2-16);shader.setFloat(j++,componentRadius!);}}shader.setImageSampler(0,image);shader.setImageSampler(1,soft);if(model==0)shader.setImageSampler(2,environment);c.drawRect(Offset.zero&s,Paint()..shader=shader);}@override bool shouldRepaint(covariant PortPainter oldDelegate)=>true;}
 
 
 /// Shared shader program; each renderer owns its own shader.
@@ -49,6 +49,7 @@ class FMGlassRenderer implements FMAnimatedRenderer {
   final ui.FragmentShader _shader;
   bool _attached = false, _disposed = false;
   final FMSpring _spring = FMSpring();
+  bool _releasePending = false;
   double _speed = 1;
   @override
   bool get needsFrame => !_spring.settled;
@@ -57,6 +58,10 @@ class FMGlassRenderer implements FMAnimatedRenderer {
     if (!_attached || _disposed) return;
     _spring.advance(seconds * _speed, mass: spring.mass,
       stiffness: spring.stiffness, damping: spring.damping);
+    if (_releasePending && (_spring.value >= .65 || _spring.settled)) {
+      _releasePending = false;
+      _spring.target = 0;
+    }
   }
   FMSceneTextures? _textures;
   bool _dark = false;
@@ -88,7 +93,12 @@ class FMGlassRenderer implements FMAnimatedRenderer {
     _ambient = _intensity(parameters.ambientIntensity);
     _speed = parameters.animationSpeed.isFinite ? parameters.animationSpeed.clamp(0.1, 4.0).toDouble() : 1;
     final target = state.enabled && state.pressed ? parameters.motionIntensity.clamp(0.0,1.0).toDouble() : 0.0;
-    _spring.target = target;
+    if (!parameters.reducedMotion && state.enabled && target == 0 && _spring.target > 0 && _spring.value < .65) {
+      _releasePending = true;
+    } else if (!_releasePending || target > 0 || !state.enabled || parameters.reducedMotion) {
+      _releasePending = false;
+      _spring.target = target;
+    }
     if (parameters.reducedMotion) _spring.snap(target);
   }
   @override
