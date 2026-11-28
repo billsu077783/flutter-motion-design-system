@@ -49,11 +49,14 @@ class _FMButtonPreviewState extends State<FMButtonPreview> with TickerProviderSt
       final pic = rec.endRecording();
       try { environment = await pic.toImage(256, 256); } finally { pic.dispose(); }
       if (!mounted) return;
+      final sceneImage = scene;
+      final softImage = soft;
+      final environmentImage = environment;
       next = FMComponentRuntime(kind: FMComponentKind.button, engine: engine, vsync: this,
         configureRenderer: (renderer) {
-          if (renderer is FMGlassRenderer) renderer.setScene(scene!, soft!, environment!);
+          if (renderer is FMGlassRenderer) renderer.setScene(sceneImage, softImage, environmentImage);
         });
-      setState(() { runtime = next; background = scene!.clone(); });
+      setState(() { runtime = next; background = sceneImage.clone(); });
       next = null;
     } catch (e) {
       if (mounted) setState(() => error = e.toString());
