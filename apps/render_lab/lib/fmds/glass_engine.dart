@@ -19,6 +19,7 @@ class FMGlassEngine implements FMEngine {
   final FMSpringParameters spring;
   ui.FragmentProgram? _program;
   bool _disposed = false;
+  Future<void>? _initializing;
   @override
   final manifest = FMEngineManifest(id: 'glass', version: '1.0.0',
       components: {FMComponentKind.button, FMComponentKind.card});
@@ -26,9 +27,16 @@ class FMGlassEngine implements FMEngine {
   Future<void> initialize() async {
     if (_disposed) throw StateError('Glass engine disposed');
     if (_program != null) return;
-    final program = await ui.FragmentProgram.fromAsset('shaders/component_glass.frag');
-    if (_disposed) throw StateError('Glass engine disposed');
-    _program = program;
+    await (_initializing ??= _loadProgram());
+  }
+  Future<void> _loadProgram() async {
+    try {
+      final program = await ui.FragmentProgram.fromAsset('shaders/component_glass.frag');
+      if (_disposed) throw StateError('Glass engine disposed');
+      _program = program;
+    } finally {
+      _initializing = null;
+    }
   }
   @override
   FMGlassRenderer createRenderer(FMComponentKind kind) {

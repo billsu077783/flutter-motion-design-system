@@ -8,6 +8,7 @@ import 'scene_texture.dart';
 import 'fm_button.dart';
 import 'preview_environment.dart';
 import 'preview_shell.dart';
+import 'backdrop_capture.dart';
 
 class FMButtonPreview extends StatefulWidget {
   const FMButtonPreview({super.key});
@@ -17,6 +18,10 @@ class FMButtonPreview extends StatefulWidget {
 
 class _FMButtonPreviewState extends State<FMButtonPreview> with TickerProviderStateMixin {
   final engine = FMGlassEngine();
+  final backdropKey = GlobalKey();
+  late final backdropCapture = FMBackdropCapture(backdropKey);
+  bool capturing = false;
+  bool liveBackdrop = false;
   FMComponentRuntime? runtime;
   ui.Image? background;
   String? error;
@@ -96,8 +101,36 @@ class _FMButtonPreviewState extends State<FMButtonPreview> with TickerProviderSt
     }
   }
 
+  Future<void> captureBackdrop() async {
+    if (capturing || loading || textures == null) return;
+    setState(() => capturing = true);
+    FMSceneTextures? next;
+    try {
+      next = await backdropCapture.capture(environment: textures!.environment,
+        sigma: 5 * 3.2, pixelRatio: 2);
+      if (!mounted || next == null) return;
+      final previous = textures;
+      textures = next;
+      try {
+        runtime!.refreshResources();
+      } catch (_) {
+        textures = previous;
+        rethrow;
+      }
+      next = null;
+      previous?.dispose();
+      setState(() => liveBackdrop = true);
+    } catch (e) {
+      if (mounted) setState(() => error = e.toString());
+    } finally {
+      next?.dispose();
+      if (mounted) setState(() => capturing = false);
+    }
+  }
+
   @override
   void dispose() {
+    backdropCapture.dispose();
     runtime?.dispose();
     background?.dispose();
     textures?.dispose();
@@ -127,7 +160,7 @@ class _FMButtonPreviewState extends State<FMButtonPreview> with TickerProviderSt
             if (error != null) Text(error!) else if (runtime == null) const LinearProgressIndicator()
             else AspectRatio(aspectRatio: 1.6, child: ClipRRect(borderRadius: BorderRadius.circular(8),
               child: Stack(fit: StackFit.expand, children: [
-                RawImage(image: background, fit: BoxFit.fill),
+                RepaintBoundary(key: backdropKey, child: RawImage(image: background, fit: BoxFit.fill)),
                 LayoutBuilder(builder: (context, constraints) => FMButton(runtime: runtime!,
                   interactionInsets: engine.geometry.interactionInsets(constraints.biggest),
                   parameters: FMParameters(reducedMotion: reduced),
@@ -136,7 +169,8 @@ class _FMButtonPreviewState extends State<FMButtonPreview> with TickerProviderSt
               ]))),
             const SizedBox(height: 12),
             Wrap(spacing: 8, runSpacing: 8, children: [
-              control(dark ? 'Dark' : 'Light', loading ? null : () { setState(() => dark = !dark); load(); }),
+              control(dark ? 'Dark' : 'Light', loading || capturing ? null : () { setState(() { dark = !dark; liveBackdrop = false; }); load(); }),
+              control(liveBackdrop ? 'Refresh backdrop' : 'Capture backdrop', loading || capturing || runtime == null ? null : captureBackdrop),
               control(enabled ? 'Enabled' : 'Disabled', () => setState(() => enabled = !enabled)),
               control(reduced ? 'Reduced motion' : 'Full motion', () => setState(() => reduced = !reduced)),
             ]),
