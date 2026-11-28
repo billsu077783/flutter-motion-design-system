@@ -125,9 +125,11 @@ class _FMButtonPreviewState extends State<FMButtonPreview> with TickerProviderSt
             else AspectRatio(aspectRatio: 1.6, child: ClipRRect(borderRadius: BorderRadius.circular(8),
               child: Stack(fit: StackFit.expand, children: [
                 RawImage(image: background, fit: BoxFit.fill),
-                FMButton(runtime: runtime!, parameters: FMParameters(reducedMotion: reduced),
+                LayoutBuilder(builder: (context, constraints) => FMButton(runtime: runtime!,
+                  interactionInsets: EdgeInsets.symmetric(horizontal: constraints.maxWidth * 36 / 320, vertical: constraints.maxHeight * 67 / 200),
+                  parameters: FMParameters(reducedMotion: reduced),
                   onPressed: enabled ? () => setState(() => taps++) : null,
-                  child: Center(child: Text('Press me', style: TextStyle(fontSize: 14, color: enabled ? (dark ? Colors.white : const Color(0xff172337)) : Colors.grey, fontWeight: FontWeight.bold)))),
+                  child: Center(child: Text('Press me', style: TextStyle(fontSize: 14, color: enabled ? (dark ? Colors.white : const Color(0xff172337)) : Colors.grey, fontWeight: FontWeight.bold))))),
               ]))),
             const SizedBox(height: 12),
             Wrap(spacing: 8, runSpacing: 8, children: [
