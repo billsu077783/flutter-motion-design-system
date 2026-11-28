@@ -2,6 +2,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:fmds_render_lab/fmds/spring.dart';
 
 void main() {
+  test('spring defaults preserve glass baseline', () {
+    const parameters = FMSpringParameters();
+    expect(parameters.mass, 1);
+    expect(parameters.stiffness, 180);
+    expect(parameters.damping, 12);
+  });
   test('spring converges and preserves velocity on retarget', () {
     final spring = FMSpring()..target = 1;
     spring.advance(.016, mass: 1, stiffness: 180, damping: 12);
