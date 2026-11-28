@@ -70,7 +70,39 @@ class _FMButtonPreviewState extends State<FMButtonPreview> with TickerProviderSt
   }
   Future<void> finishParameter(String id, double next) async {
     if (id == 'blur' || id == 'roughness') {
-      if (liveBackdrop) { await captureBackdrop(); } else { await load(); }
+      await refreshBlur();
+    }
+  }
+  /// Reuse the existing sharp scene and environment; only regenerate blur.
+  Future<void> refreshBlur() async {
+    final current = textures;
+    if (current == null || loading || capturing) return;
+    setState(() => loading = true);
+    final scene = current.scene.clone();
+    final environment = current.environment.clone();
+    ui.Image? soft;
+    FMSceneTextures? next;
+    try {
+      soft = await fmBlurTexture(scene, blurSigma * scene.width / 320);
+      if (!mounted) return;
+      next = FMSceneTextures(scene, soft, environment);
+      textures = next;
+      try {
+        runtime!.refreshResources();
+      } catch (_) {
+        textures = current;
+        rethrow;
+      }
+      next = null;
+      current.dispose();
+    } catch (e) {
+      if (mounted) setState(() => error = e.toString());
+    } finally {
+      next?.dispose();
+      scene.dispose();
+      environment.dispose();
+      soft?.dispose();
+      if (mounted) setState(() => loading = false);
     }
   }
   bool capturing = false;
@@ -161,7 +193,7 @@ class _FMButtonPreviewState extends State<FMButtonPreview> with TickerProviderSt
     FMSceneTextures? next;
     try {
       next = await backdropCapture.capture(environment: textures!.environment,
-        sigma: blurSigma * 3.2, pixelRatio: 2);
+        sigma: blurSigma * (lastViewport?.width ?? 512) * 2 / 320, pixelRatio: 2);
       if (!mounted || next == null) return;
       final previous = textures;
       textures = next;
@@ -255,7 +287,7 @@ class _FMButtonPreviewState extends State<FMButtonPreview> with TickerProviderSt
         control('Reset parameters', runtime == null || loading || capturing ? null : () {
           setState(() => values.clear());
           applyParameters();
-          if (liveBackdrop) { captureBackdrop(); } else { load(); }
+          refreshBlur();
         }),
         const SizedBox(height: 24),
         const Text('CONTROLLED SCENE / VISUAL REGRESSION', style: TextStyle(color: Color(0xff91a2b6), fontSize: 10, letterSpacing: 1)),

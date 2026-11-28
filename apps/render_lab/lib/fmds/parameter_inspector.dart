@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'preview_chevron.dart';
 
 /// Preview-only descriptor; independent of any material engine.
 class FMNumericParameter {
@@ -8,7 +9,7 @@ class FMNumericParameter {
   final int steps;
 }
 
-class FMParameterInspector extends StatelessWidget {
+class FMParameterInspector extends StatefulWidget {
   const FMParameterInspector({super.key, required this.title, required this.parameters,
     required this.values, required this.onChanged, this.onChangeEnd, this.enabled = true});
   final String title;
@@ -19,18 +20,26 @@ class FMParameterInspector extends StatelessWidget {
   final bool enabled;
 
   @override
+  State<FMParameterInspector> createState() => _FMParameterInspectorState();
+}
+
+class _FMParameterInspectorState extends State<FMParameterInspector> {
+  bool expanded = false;
+  @override
   Widget build(BuildContext context) => ExpansionTile(
-    title: Text(title),
+    onExpansionChanged: (value) => setState(() => expanded = value),
+    trailing: AnimatedRotation(turns: expanded ? .5 : 0, duration: const Duration(milliseconds: 180), child: const FMPreviewChevron()),
+    title: Text(widget.title),
     children: [
-      for (final parameter in parameters) ...[
+      for (final parameter in widget.parameters) ...[
         Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
           Text(parameter.label),
-          Text((values[parameter.id] ?? parameter.initial).toStringAsFixed(2)),
+          Text((widget.values[parameter.id] ?? parameter.initial).toStringAsFixed(2)),
         ]),
         Slider(min: parameter.min, max: parameter.max, divisions: parameter.steps,
-          value: values[parameter.id] ?? parameter.initial,
-          onChanged: enabled ? (value) => onChanged(parameter.id, value) : null,
-          onChangeEnd: enabled && onChangeEnd != null ? (value) => onChangeEnd!(parameter.id, value) : null),
+          value: widget.values[parameter.id] ?? parameter.initial,
+          onChanged: widget.enabled ? (value) => widget.onChanged(parameter.id, value) : null,
+          onChangeEnd: widget.enabled && widget.onChangeEnd != null ? (value) => widget.onChangeEnd!(parameter.id, value) : null),
       ],
     ],
   );
