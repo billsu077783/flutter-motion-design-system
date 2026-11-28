@@ -16,3 +16,4 @@ flutter:
     - shaders/port.frag
     - shaders/fd2_glass.frag
     - shaders/fd4_glass.frag
+    - shaders/component_glass.frag
