@@ -112,6 +112,7 @@ class FMGlassRenderer implements FMAnimatedRenderer {
   Size measure(BoxConstraints constraints, Size contentSize) => constraints.constrain(contentSize);
   @override
   void update(FMComponentState state, FMParameters parameters) {
+    _effectiveOptics = null;
     _enabled = state.enabled;
     _material = _intensity(parameters.materialIntensity);
     _highlight = _intensity(parameters.highlightIntensity);
@@ -126,10 +127,9 @@ class FMGlassRenderer implements FMAnimatedRenderer {
     }
     if (parameters.reducedMotion || !state.enabled) _spring.snap(target);
   }
-  @override
-  void paint(Canvas canvas, Size size) {
-    final textures = _textures;
-    if (!_attached || _disposed || textures == null) return;
+  Map<String, double>? _effectiveOptics;
+
+  Map<String, double> _resolveOptics() {
     final p = {...optics, for(final e in thinDefaults.entries)
       e.key: (optics[e.key]! + e.value - specs[e.key]![3]).clamp(specs[e.key]![0], specs[e.key]![1]).toDouble()};
     for (final key in ['refraction', 'dispersion']) {
@@ -139,7 +139,14 @@ class FMGlassRenderer implements FMAnimatedRenderer {
       p[key] = (p[key]! * _highlight).clamp(specs[key]![0], specs[key]![1]).toDouble();
     }
     p['ambientLift'] = (p['ambientLift']! * _ambient).clamp(0.0, specs['ambientLift']![1]).toDouble();
-    PortPainter(textures.scene, textures.soft, _shader, _enabled ? p : fmGlassDisabledOptics(p), _spring.value, _dark, 0, textures.environment, 0, 5, lighting, componentRadius: geometry.radius, componentHalfSize: geometry.halfSize).paint(canvas,size);
+    return Map.unmodifiable(_enabled ? p : fmGlassDisabledOptics(p));
+  }
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final textures = _textures;
+    if (!_attached || _disposed || textures == null) return;
+    PortPainter(textures.scene, textures.soft, _shader, _effectiveOptics ??= _resolveOptics(), _spring.value, _dark, 0, textures.environment, 0, 5, lighting, componentRadius: geometry.radius, componentHalfSize: geometry.halfSize).paint(canvas,size);
   }
   @override
   void detach() { _attached = false; _textures?.dispose(); _textures = null; }
