@@ -6,7 +6,7 @@ import 'engine.dart';
 class FMComponentRuntime extends ChangeNotifier {
   FMComponentRuntime({required this.kind, required FMEngine engine,
     FMComponentState state = const FMComponentState(),
-    FMParameters parameters = const FMParameters(), TickerProvider? vsync})
+    FMParameters parameters = const FMParameters(), TickerProvider? vsync, this.configureRenderer})
       : _state = state, _parameters = parameters {
     _renderer = _prepare(engine);
     _ticker = vsync?.createTicker(_tick);
@@ -14,6 +14,7 @@ class FMComponentRuntime extends ChangeNotifier {
   }
 
   final FMComponentKind kind;
+  final void Function(FMComponentRenderer)? configureRenderer;
   late FMComponentRenderer _renderer;
   FMComponentState _state;
   FMParameters _parameters;
@@ -65,6 +66,7 @@ class FMComponentRuntime extends ChangeNotifier {
     try {
       renderer.attach();
       attached = true;
+      configureRenderer?.call(renderer);
       renderer.update(_state, _parameters);
       return renderer;
     } catch (_) {
