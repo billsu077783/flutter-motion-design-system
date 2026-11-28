@@ -92,7 +92,7 @@ class FMGlassGeometry {
 class FMGlassRenderer implements FMAnimatedRenderer {
   FMGlassRenderer(this._shader, {this.spring = const FMSpringParameters(), this.geometry = const FMGlassGeometry(), FMGlassMaterial? material}) : material = material ?? FMGlassMaterial();
   final FMGlassMaterial material;
-  final FMGlassGeometry geometry;
+  FMGlassGeometry geometry;
   final FMSpringParameters spring;
   final ui.FragmentShader _shader;
   bool _attached = false, _disposed = false;

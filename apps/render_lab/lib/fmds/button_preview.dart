@@ -9,6 +9,7 @@ import 'fm_button.dart';
 import 'preview_environment.dart';
 import 'preview_shell.dart';
 import 'backdrop_capture.dart';
+import 'backdrop_refresh.dart';
 
 class FMButtonPreview extends StatefulWidget {
   const FMButtonPreview({super.key});
@@ -20,6 +21,15 @@ class _FMButtonPreviewState extends State<FMButtonPreview> with TickerProviderSt
   final engine = FMGlassEngine();
   final backdropKey = GlobalKey();
   late final backdropCapture = FMBackdropCapture(backdropKey);
+  late final refresh = FMBackdropRefresh(captureBackdrop);
+  bool autoBackdrop = false;
+  Size? lastViewport;
+  double widthFactor = 1, heightFactor = 1;
+  FMGlassGeometry get geometry => FMGlassGeometry(halfSize: Size(124 * widthFactor, 33 * heightFactor), radius: 28.8);
+  void changeGeometry(double width, double height) {
+    setState(() { widthFactor = width; heightFactor = height; });
+    runtime?.configure((renderer) { if (renderer is FMGlassRenderer) renderer.geometry = geometry; });
+  }
   bool capturing = false;
   bool liveBackdrop = false;
   FMComponentRuntime? runtime;
@@ -86,6 +96,7 @@ class _FMButtonPreviewState extends State<FMButtonPreview> with TickerProviderSt
         background = sceneImage.clone();
       });
       next = null;
+      if (autoBackdrop) refresh.invalidate();
       WidgetsBinding.instance.addPostFrameCallback((_) {
         previousBackground?.dispose();
         previousTextures?.dispose();
@@ -130,6 +141,7 @@ class _FMButtonPreviewState extends State<FMButtonPreview> with TickerProviderSt
 
   @override
   void dispose() {
+    refresh.dispose();
     backdropCapture.dispose();
     runtime?.dispose();
     background?.dispose();
@@ -161,19 +173,33 @@ class _FMButtonPreviewState extends State<FMButtonPreview> with TickerProviderSt
             else AspectRatio(aspectRatio: 1.6, child: ClipRRect(borderRadius: BorderRadius.circular(8),
               child: Stack(fit: StackFit.expand, children: [
                 RepaintBoundary(key: backdropKey, child: RawImage(image: background, fit: BoxFit.fill)),
-                LayoutBuilder(builder: (context, constraints) => FMButton(runtime: runtime!,
-                  interactionInsets: engine.geometry.interactionInsets(constraints.biggest),
+                LayoutBuilder(builder: (context, constraints) {
+                  if (lastViewport != constraints.biggest) {
+                    lastViewport = constraints.biggest;
+                    if (autoBackdrop) refresh.invalidate();
+                  }
+                  return FMButton(runtime: runtime!,
+                  interactionInsets: geometry.interactionInsets(constraints.biggest),
                   parameters: FMParameters(reducedMotion: reduced),
                   onPressed: enabled ? () => setState(() => taps++) : null,
-                  child: Center(child: Text('Press me', style: TextStyle(fontSize: 14, color: enabled ? (dark ? Colors.white : const Color(0xff172337)) : Colors.grey, fontWeight: FontWeight.bold))))),
+                  child: Center(child: Text('Press me', style: TextStyle(fontSize: 14, color: enabled ? (dark ? Colors.white : const Color(0xff172337)) : Colors.grey, fontWeight: FontWeight.bold))));
+                }),
               ]))),
             const SizedBox(height: 12),
             Wrap(spacing: 8, runSpacing: 8, children: [
               control(dark ? 'Dark' : 'Light', loading || capturing ? null : () { setState(() { dark = !dark; liveBackdrop = false; }); load(); }),
               control(liveBackdrop ? 'Refresh backdrop' : 'Capture backdrop', loading || capturing || runtime == null ? null : captureBackdrop),
+              control(autoBackdrop ? 'Auto backdrop on' : 'Auto backdrop off', () {
+                setState(() => autoBackdrop = !autoBackdrop);
+                if (autoBackdrop) refresh.invalidate();
+              }),
               control(enabled ? 'Enabled' : 'Disabled', () => setState(() => enabled = !enabled)),
               control(reduced ? 'Reduced motion' : 'Full motion', () => setState(() => reduced = !reduced)),
             ]),
+            const SizedBox(height: 12),
+            const Text('Geometry / width and height'),
+            Slider(value: widthFactor, min: .4, max: 1.2, onChanged: (value) => changeGeometry(value, heightFactor)),
+            Slider(value: heightFactor, min: .5, max: 2, onChanged: (value) => changeGeometry(widthFactor, value)),
             const SizedBox(height: 12), Text('ACTIVATIONS / $taps', style: const TextStyle(color: Color(0xff91a2b6), fontSize: 11)),
           ])),
         const SizedBox(height: 24),

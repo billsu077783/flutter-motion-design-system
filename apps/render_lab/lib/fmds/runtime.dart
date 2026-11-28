@@ -79,6 +79,13 @@ class FMComponentRuntime extends ChangeNotifier {
     }
   }
 
+  /// Apply a host-specific configuration without replacing the renderer.
+  void configure(void Function(FMComponentRenderer) action) {
+    _checkAlive();
+    action(_renderer);
+    notifyListeners();
+  }
+
   /// Refresh external renderer resources without replacing component state.
   void refreshResources() {
     _checkAlive();
