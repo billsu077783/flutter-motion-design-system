@@ -4,7 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'fmds/glass_engine.dart';
 import 'fmds/scene_texture.dart';
-const fmdsVersion = String.fromEnvironment('FMDS_VERSION', defaultValue: '0.1.4');
+import 'fmds/button_preview.dart';
+const fmdsVersion = String.fromEnvironment('FMDS_VERSION', defaultValue: '0.2.0');
 const fmdsEnvironment = String.fromEnvironment('FMDS_ENV', defaultValue: 'local');
 const fmdsCommit = String.fromEnvironment('FMDS_COMMIT', defaultValue: 'local');
 const fmdsPr = String.fromEnvironment('FMDS_PR');
@@ -196,9 +197,9 @@ class FMDSIndex extends StatelessWidget {
       const SizedBox(height:7),tag(i==0?'BASELINE 1.0':'PLANNED',live:i==0),
       const SizedBox(height:8),Text(i==0?'Open lab  >':'Not implemented',style:const TextStyle(color:muted,fontSize:11))
     ])))))]);}),
-    section('02','Component index','01 / 07 PREVIEWS'),
+    section('02','Component index','02 / 07 PREVIEWS'),
     for(final entry in const {'Surface':'Optical surface / Morph','Button':'Interaction / Press','IconButton':'Compact action','Switch':'Binary state','Slider':'Continuous value','SelectionDialog':'Overlay / Morph','Navigation':'Route transitions'}.entries)
-      Padding(padding:const EdgeInsets.only(bottom:6),child:Semantics(button:entry.key=='Surface',enabled:entry.key=='Surface',child:InkWell(onTap:entry.key=='Surface'?()=>open(context):null,child:Container(padding:const EdgeInsets.symmetric(horizontal:12,vertical:14),decoration:const BoxDecoration(border:Border(bottom:BorderSide(color:line))),child:Row(children:[Container(width:34,height:34,decoration:BoxDecoration(border:Border.all(color:line),borderRadius:BorderRadius.circular(5)),alignment:Alignment.center,child:Text(entry.key.substring(0,1),style:const TextStyle(color:accent,fontSize:16))),const SizedBox(width:12),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(entry.key,style:const TextStyle(color:ink,fontSize:15,fontWeight:FontWeight.w600)),const SizedBox(height:4),Text(entry.value,style:const TextStyle(color:muted,fontSize:11))])),tag(entry.key=='Surface'?'PREVIEW >':'PLANNED',live:entry.key=='Surface')]))))),
+      Padding(padding:const EdgeInsets.only(bottom:6),child:Semantics(button:(entry.key=='Surface'||entry.key=='Button'),enabled:(entry.key=='Surface'||entry.key=='Button'),child:InkWell(onTap:entry.key=='Button'?()=>Navigator.of(context).push(MaterialPageRoute<void>(builder:(_)=>const FMButtonPreview())):entry.key=='Surface'?()=>open(context):null,child:Container(padding:const EdgeInsets.symmetric(horizontal:12,vertical:14),decoration:const BoxDecoration(border:Border(bottom:BorderSide(color:line))),child:Row(children:[Container(width:34,height:34,decoration:BoxDecoration(border:Border.all(color:line),borderRadius:BorderRadius.circular(5)),alignment:Alignment.center,child:Text(entry.key.substring(0,1),style:const TextStyle(color:accent,fontSize:16))),const SizedBox(width:12),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(entry.key,style:const TextStyle(color:ink,fontSize:15,fontWeight:FontWeight.w600)),const SizedBox(height:4),Text(entry.value,style:const TextStyle(color:muted,fontSize:11))])),tag((entry.key=='Surface'||entry.key=='Button')?'PREVIEW >':'PLANNED',live:(entry.key=='Surface'||entry.key=='Button'))]))))),
     const SizedBox(height:24),const Text('FMDS / ENGINEERING PREVIEW',style:TextStyle(color:muted,fontSize:10,letterSpacing:1.5)),
     const SizedBox(height:6),const Text('Glass baseline: v0.4.11 · Platform validation pending',style:TextStyle(color:muted,fontSize:11)),
   ])))));
