@@ -17,7 +17,8 @@ class PortPainter extends CustomPainter{PortPainter(this.image,this.soft,this.sh
 /// Shared shader program; each renderer owns its own shader.
 /// Renderers retain independent scene texture handles.
 class FMGlassEngine implements FMEngine {
-  FMGlassEngine({this.spring = const FMSpringParameters()});
+  FMGlassEngine({this.spring = const FMSpringParameters(), this.geometry = const FMGlassGeometry()});
+  final FMGlassGeometry geometry;
   final FMSpringParameters spring;
   ui.FragmentProgram? _program;
   bool _disposed = false;
@@ -38,7 +39,7 @@ class FMGlassEngine implements FMEngine {
     if (_disposed || program == null || !manifest.components.contains(kind)) {
       throw StateError('Glass engine unavailable for $kind');
     }
-    return FMGlassRenderer(program.fragmentShader(), spring: spring);
+    return FMGlassRenderer(program.fragmentShader(), spring: spring, geometry: geometry);
   }
   @override
   void dispose() { _disposed = true; _program = null; }
@@ -89,12 +90,12 @@ class FMGlassRenderer implements FMAnimatedRenderer {
   }
   FMSceneTextures? _textures;
   bool _dark = false, _enabled = true;
-  final optics = {for (final e in specs.entries)
-    if (!const {'mass', 'stiffness', 'damping'}.contains(e.key)) e.key: e.value[3]};
+  final optics = Map<String, double>.unmodifiable({for (final e in specs.entries)
+    if (!const {'mass', 'stiffness', 'damping'}.contains(e.key)) e.key: e.value[3]});
   double _material = 1, _highlight = 1, _ambient = 1;
   double _intensity(double value) => value.isFinite ? value.clamp(0.0, 2.0).toDouble() : 1;
-  final lighting = {...dualSpecs.map((k,v)=>MapEntry(k,v[3])),
-    ...adaptiveSpecs.map((k,v)=>MapEntry(k,v[3])), 'bottomReflection': .75};
+  final lighting = Map<String, double>.unmodifiable({...dualSpecs.map((k,v)=>MapEntry(k,v[3])),
+    ...adaptiveSpecs.map((k,v)=>MapEntry(k,v[3])), 'bottomReflection': .75});
   void setScene(ui.Image scene, ui.Image soft, ui.Image environment, {bool dark = false}) {
     if (_disposed) throw StateError('Renderer disposed');
     final next = FMSceneTextures(scene, soft, environment);
