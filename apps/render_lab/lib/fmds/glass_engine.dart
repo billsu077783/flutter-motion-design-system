@@ -62,6 +62,18 @@ class FMGlassGeometry {
   const FMGlassGeometry({this.halfSize = const Size(124, 33), this.radius = 28.8});
   final Size halfSize;
   final double radius;
+  /// Converts logical component dimensions into the existing optical viewport.
+  factory FMGlassGeometry.fromLayout(Size viewport, Size component, double cornerRadius) {
+    if (viewport.isEmpty || component.isEmpty || !viewport.isFinite ||
+        !component.isFinite || !cornerRadius.isFinite || cornerRadius < 0 ||
+        component.width > viewport.width || component.height > viewport.height) {
+      throw ArgumentError('Invalid glass layout geometry');
+    }
+    return FMGlassGeometry(
+      halfSize: Size(component.width * 160 / viewport.width, component.height * 100 / viewport.height),
+      radius: cornerRadius * 320 / viewport.width,
+    );
+  }
   static const referenceSize = Size(320, 200);
   EdgeInsets interactionInsets(Size viewport) => EdgeInsets.symmetric(
     horizontal: viewport.width * (0.5 - halfSize.width / referenceSize.width).clamp(0.0, 0.5).toDouble(),

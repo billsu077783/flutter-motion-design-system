@@ -33,3 +33,23 @@ class FMSceneTextures {
     environment.dispose();
   }
 }
+
+/// Extracts a component-aligned region from a host-provided background image.
+/// The host must capture only layers behind the component, not the component itself.
+Future<ui.Image> fmCropScene(ui.Image source, ui.Rect region, int width, int height) async {
+  if (width <= 0 || height <= 0 || !region.isFinite || region.isEmpty ||
+      region.left < 0 || region.top < 0 ||
+      region.right > source.width || region.bottom > source.height) {
+    throw ArgumentError('Invalid background region or output dimensions');
+  }
+  final recorder = ui.PictureRecorder();
+  final canvas = ui.Canvas(recorder);
+  canvas.drawImageRect(source, region, ui.Rect.fromLTWH(0, 0, width.toDouble(), height.toDouble()),
+    ui.Paint()..filterQuality = ui.FilterQuality.medium);
+  final picture = recorder.endRecording();
+  try {
+    return await picture.toImage(width, height);
+  } finally {
+    picture.dispose();
+  }
+}

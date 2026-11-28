@@ -23,6 +23,9 @@ class _RuntimePainter extends CustomPainter {
   void paint(Canvas canvas, Size size) => runtime.paint(canvas, size);
 
   @override
+  bool? hitTest(Offset position) => false;
+
+  @override
   bool shouldRepaint(covariant _RuntimePainter oldDelegate) =>
       oldDelegate.runtime != runtime;
 }
