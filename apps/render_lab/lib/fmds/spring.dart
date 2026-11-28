@@ -1,5 +1,11 @@
 import 'dart:math' as math;
 
+/// Independent physical parameters; engines choose their own defaults.
+class FMSpringParameters {
+  const FMSpringParameters({this.mass = 1, this.stiffness = 180, this.damping = 12});
+  final double mass, stiffness, damping;
+}
+
 /// Semi-implicit Euler integration, matching the frozen Glass lab step size.
 class FMSpring {
   FMSpring({this.value = 0});
