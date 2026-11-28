@@ -11,7 +11,7 @@ const dualSpecs=<String,List<double>>{'topReflection':[0,1.5,.05,.85],'bottomRef
 const adaptiveSpecs=<String,List<double>>{'reflectionWidth':[.5,3,.1,1.2],'reflectionFalloff':[1,4,.1,2],'adaptiveContrast':[0,1,.05,.65],'darkEdgeStrength':[0,.4,.01,.12]};
 const thinDefaults=<String,double>{'thickness':.18,'bevel':.07,'depth':.08,'crown':.015,'highlightWidth':.06,'surfaceReflection':.08,'ambientLift':.02,'shadow':.08,'contrast':.08};
 
-class PortPainter extends CustomPainter{PortPainter(this.image,this.soft,this.shader,this.p,this.progress,this.dark,this.model,this.environment,this.diagnostic,this.profile,this.dual);final Map<String,double> dual;final int profile;final int diagnostic;final ui.Image image,soft,environment;final ui.FragmentShader shader;final Map<String,double> p;final double progress,model;final bool dark;@override void paint(Canvas c,Size s){final values=[s.width,s.height,progress,dark?1.0:0.0,model==0?diagnostic.toDouble():model,for(final k in ['ior','roughness','thickness','transmission','envMapIntensity','bevel','depth','tint','angle','exposure','blur','rimLight','shadow','crown','refraction','highlight','bevelWidth','fresnel','contrast','dispersion','edgeHighlight','highlightWidth','surfaceReflection','ambientLift','refractionDetail']) k=='angle'?p[k]!*math.pi/180:p[k]!];for(int i=0;i<values.length;i++){shader.setFloat(i,values[i]);}if(model==0){shader.setFloat(values.length,profile.toDouble());int j=values.length+1;for(final key in [...dualSpecs.keys,...adaptiveSpecs.keys]){shader.setFloat(j++,dual[key]!);}}shader.setImageSampler(0,image);shader.setImageSampler(1,soft);if(model==0)shader.setImageSampler(2,environment);c.drawRect(Offset.zero&s,Paint()..shader=shader);}@override bool shouldRepaint(covariant PortPainter oldDelegate)=>true;}
+class PortPainter extends CustomPainter{PortPainter(this.image,this.soft,this.shader,this.p,this.progress,this.dark,this.model,this.environment,this.diagnostic,this.profile,this.dual,{this.componentRadius});final double? componentRadius;final Map<String,double> dual;final int profile;final int diagnostic;final ui.Image image,soft,environment;final ui.FragmentShader shader;final Map<String,double> p;final double progress,model;final bool dark;@override void paint(Canvas c,Size s){final values=[s.width,s.height,progress,dark?1.0:0.0,model==0?diagnostic.toDouble():model,for(final k in ['ior','roughness','thickness','transmission','envMapIntensity','bevel','depth','tint','angle','exposure','blur','rimLight','shadow','crown','refraction','highlight','bevelWidth','fresnel','contrast','dispersion','edgeHighlight','highlightWidth','surfaceReflection','ambientLift','refractionDetail']) k=='angle'?p[k]!*math.pi/180:p[k]!];for(int i=0;i<values.length;i++){shader.setFloat(i,values[i]);}if(model==0){shader.setFloat(values.length,profile.toDouble());int j=values.length+1;for(final key in [...dualSpecs.keys,...adaptiveSpecs.keys]){shader.setFloat(j++,dual[key]!);}if(componentRadius!=null){shader.setFloat(j++,s.width/2);shader.setFloat(j++,s.height/2);shader.setFloat(j++,componentRadius!);}}shader.setImageSampler(0,image);shader.setImageSampler(1,soft);if(model==0)shader.setImageSampler(2,environment);c.drawRect(Offset.zero&s,Paint()..shader=shader);}@override bool shouldRepaint(covariant PortPainter oldDelegate)=>true;}
 
 
 /// Shared shader program; each renderer owns its own shader.
@@ -27,7 +27,7 @@ class FMGlassEngine implements FMEngine {
   @override
   Future<void> initialize() async {
     if (_disposed) throw StateError('Glass engine disposed');
-    final program = await ui.FragmentProgram.fromAsset('shaders/fd2_glass.frag');
+    final program = await ui.FragmentProgram.fromAsset('shaders/component_glass.frag');
     if (_disposed) throw StateError('Glass engine disposed');
     _program = program;
   }
@@ -104,7 +104,7 @@ class FMGlassRenderer implements FMAnimatedRenderer {
       p[key] = (p[key]! * _highlight).clamp(specs[key]![0], specs[key]![1]).toDouble();
     }
     p['ambientLift'] = (p['ambientLift']! * _ambient).clamp(0.0, specs['ambientLift']![1]).toDouble();
-    PortPainter(textures.scene, textures.soft, _shader, p, _spring.value, _dark, 0, textures.environment, 0, 5, lighting).paint(canvas,size);
+    PortPainter(textures.scene, textures.soft, _shader, p, _spring.value, _dark, 0, textures.environment, 0, 5, lighting, componentRadius: math.min(24.0,size.height/2)).paint(canvas,size);
   }
   @override
   void detach() { _attached = false; _textures?.dispose(); _textures = null; }
