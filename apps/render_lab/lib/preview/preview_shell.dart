@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'preview_style.dart';
 
 class FMPreviewShell extends StatelessWidget {
   const FMPreviewShell({super.key, required this.section, required this.title,
@@ -8,7 +9,7 @@ class FMPreviewShell extends StatelessWidget {
   final List<Widget> children;
   static const version = String.fromEnvironment('FMDS_VERSION', defaultValue: '0.2.0');
   @override
-  Widget build(BuildContext context) => Scaffold(
+  Widget build(BuildContext context) => Theme(data: FMPreviewStyle.theme(Theme.of(context)), child: Scaffold(
     backgroundColor: const Color(0xff0b1119),
     body: SafeArea(child: Center(child: ConstrainedBox(
       constraints: const BoxConstraints(maxWidth: 960),
@@ -24,5 +25,5 @@ class FMPreviewShell extends StatelessWidget {
         const SizedBox(height: 24), ...children,
       ]),
     ))),
-  );
+  ));
 }

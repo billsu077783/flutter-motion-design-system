@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:fmds_render_lab/fmds/preview_chevron.dart';
-import 'package:fmds_render_lab/fmds/parameter_inspector.dart';
+import 'package:fmds_render_lab/preview/preview_chevron.dart';
+import 'package:fmds_render_lab/preview/parameter_inspector.dart';
 
 void main() {
   testWidgets('inspector builds from descriptors and emits changes', (tester) async {

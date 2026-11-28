@@ -1,17 +1,18 @@
 import 'dart:ui' as ui;
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
-import 'engine.dart';
-import 'runtime.dart';
-import 'glass_engine.dart';
-import 'scene_texture.dart';
-import 'fm_button.dart';
+import '../fmds/engine.dart';
+import '../fmds/runtime.dart';
+import '../fmds/glass_engine.dart';
+import '../fmds/scene_texture.dart';
+import '../fmds/fm_button.dart';
 import 'preview_environment.dart';
 import 'preview_shell.dart';
-import 'backdrop_capture.dart';
-import 'backdrop_refresh.dart';
+import '../fmds/backdrop_capture.dart';
+import '../fmds/backdrop_refresh.dart';
 import 'parameter_inspector.dart';
-import 'spring.dart';
+import 'preview_style.dart';
+import '../fmds/spring.dart';
 
 class FMButtonPreview extends StatefulWidget {
   const FMButtonPreview({super.key});
@@ -263,6 +264,8 @@ class _FMButtonPreviewState extends State<FMButtonPreview> with TickerProviderSt
                 }),
               ]))),
             const SizedBox(height: 12),
+            const Text('SCENE & INTERACTION', style: TextStyle(color: FMPreviewStyle.muted, fontSize: 11, letterSpacing: 1)),
+            const SizedBox(height: 8),
             Wrap(spacing: 8, runSpacing: 8, children: [
               control(dark ? 'Dark' : 'Light', loading || capturing ? null : () { setState(() { dark = !dark; liveBackdrop = false; }); load(); }),
               control(liveBackdrop ? 'Refresh backdrop' : 'Capture backdrop', loading || capturing || runtime == null ? null : captureBackdrop),
@@ -274,11 +277,15 @@ class _FMButtonPreviewState extends State<FMButtonPreview> with TickerProviderSt
               control(reduced ? 'Reduced motion' : 'Full motion', () => setState(() => reduced = !reduced)),
             ]),
             const SizedBox(height: 12),
-            const Text('Geometry / width and height'),
-            Slider(value: widthFactor, min: .4, max: 1.2, onChanged: (value) => changeGeometry(value, heightFactor)),
-            Slider(value: heightFactor, min: .5, max: 2, onChanged: (value) => changeGeometry(widthFactor, value)),
+            const Text('GEOMETRY', style: TextStyle(color: FMPreviewStyle.muted, fontSize: 11, letterSpacing: 1)),
+            const SizedBox(height: 8),
+            FMPreviewSlider(label: 'Width scale', value: widthFactor, min: .4, max: 1.2, onChanged: (value) => changeGeometry(value, heightFactor)),
+            FMPreviewSlider(label: 'Height scale', value: heightFactor, min: .5, max: 2, onChanged: (value) => changeGeometry(widthFactor, value)),
             const SizedBox(height: 12), Text('ACTIVATIONS / $taps', style: const TextStyle(color: Color(0xff91a2b6), fontSize: 11)),
           ])),
+        const SizedBox(height: 20),
+        const Text('02 / PARAMETER INSPECTOR', style: TextStyle(color: FMPreviewStyle.accent, fontSize: 12, letterSpacing: 1)),
+        const SizedBox(height: 10),
         FMParameterInspector(title: 'Motion', parameters: motionControls, values: values,
           enabled: runtime != null && !loading && !capturing, onChanged: changeParameter),
         FMParameterInspector(title: 'Material', parameters: materialControls, values: values,
