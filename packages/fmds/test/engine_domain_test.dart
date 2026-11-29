@@ -21,6 +21,32 @@ class RecordingEngine extends MultiEngine {
 }
 
 void main() {
+  testWidgets('stable unmounted endpoint retains domain target and rejects stale mount', (tester) async {
+    final old = MultiEngine(), target = MultiEngine();
+    final graph = FMEngineDomainGraph()
+      ..declareEndpoint('a', FMComponentKind.button, old)
+      ..declareEndpoint('b', FMComponentKind.button, old)
+      ..registerEndpoints('ab', ['a', 'b']);
+    final a = FMComponentRuntime(kind: FMComponentKind.button, engine: old);
+    addTearDown(a.dispose);
+    graph.mountEndpoint('a', a);
+    final switching = graph.switchDomain(a, target);
+    await tester.pump();
+    await tester.pump();
+    expect(await switching, isTrue);
+    expect(graph.engineOfEndpoint('b'), same(target));
+    final stale = FMComponentRuntime(kind: FMComponentKind.button, engine: old);
+    addTearDown(stale.dispose);
+    expect(() => graph.mountEndpoint('b', stale), throwsStateError);
+    final b = FMComponentRuntime(kind: FMComponentKind.button, engine: target);
+    addTearDown(b.dispose);
+    graph.mountEndpoint('b', b);
+    expect(graph.domainOf(a), unorderedEquals([a, b]));
+    b.dispose();
+    expect(graph.endpointDomain('a'), unorderedEquals(['a', 'b']));
+    expect(graph.domainOf(a), unorderedEquals([a]));
+  });
+
   testWidgets('domain switch publishes all members before notification', (tester) async {
     final old = RecordingEngine(), target = RecordingEngine();
     final a = FMComponentRuntime(kind: FMComponentKind.button, engine: old);

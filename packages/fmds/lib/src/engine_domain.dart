@@ -1,11 +1,93 @@
 part of 'runtime.dart';
 
-/// Mounted strong relationships only. Ordinary layout and coordination do not
+/// Strong relationships with optional stable, unmounted endpoints. Ordinary layout and coordination do not
 /// register here. All members must share the exact registered engine instance.
 class FMEngineDomainGraph {
   final Map<String, Set<FMComponentRuntime>> _relations = {};
   final Map<FMComponentRuntime, Object> _requests = Map.identity();
   int _revision = 0;
+  final Map<String, FMComponentKind> _kinds = {};
+  final Map<String, FMEngine> _engines = {};
+  final Map<String, FMComponentRuntime> _mounted = {};
+  final Map<String, Set<String>> _stableRelations = {};
+
+  void declareEndpoint(String id, FMComponentKind kind, FMEngine engine) {
+    if (id.isEmpty || _kinds.containsKey(id)) throw StateError('Invalid endpoint: $id');
+    if (!engine.manifest.components.contains(kind)) throw StateError('Unsupported endpoint kind');
+    _kinds[id] = kind;
+    _engines[id] = engine;
+    _revision++;
+  }
+
+  FMEngine engineOfEndpoint(String id) =>
+      _engines[id] ?? (throw StateError('Unknown endpoint: $id'));
+
+  Set<String> endpointDomain(String id) {
+    engineOfEndpoint(id);
+    final result = <String>{id};
+    var changed = true;
+    while (changed) {
+      changed = false;
+      for (final edge in _stableRelations.values) {
+        if (edge.any(result.contains)) {
+          final size = result.length;
+          result.addAll(edge);
+          changed = changed || size != result.length;
+        }
+      }
+    }
+    return Set.unmodifiable(result);
+  }
+
+  void registerEndpoints(String relationId, Iterable<String> endpoints) {
+    final ids = endpoints.toSet();
+    if (relationId.isEmpty || _stableRelations.containsKey(relationId) ||
+        _relations.containsKey(relationId) || ids.length < 2) {
+      throw StateError('Invalid stable relation');
+    }
+    final engine = engineOfEndpoint(ids.first);
+    for (final id in ids) {
+      if (!identical(engineOfEndpoint(id), engine)) throw StateError('Conflicting endpoint engines');
+    }
+    _stableRelations[relationId] = ids;
+    _revision++;
+  }
+
+  void mountEndpoint(String id, FMComponentRuntime runtime) {
+    runtime._checkAlive();
+    if (_mounted.containsKey(id) || runtime._domainGraph != null ||
+        _kinds[id] != runtime.kind || !identical(engineOfEndpoint(id), runtime.engine)) {
+      throw StateError('Incompatible endpoint mount: $id');
+    }
+    runtime.cancelEngineSwitch();
+    _mounted[id] = runtime;
+    runtime._domainGraph = this;
+    _revision++;
+  }
+
+  void unmountEndpoint(String id, FMComponentRuntime runtime) {
+    if (!identical(_mounted[id], runtime)) return;
+    _mounted.remove(id);
+    runtime._domainGraph = null;
+    _revision++;
+  }
+
+  void removeEndpoint(String id) {
+    if (_mounted.containsKey(id) || _stableRelations.values.any((edge) => edge.contains(id))) {
+      throw StateError('Endpoint still in use: $id');
+    }
+    _kinds.remove(id);
+    _engines.remove(id);
+    _revision++;
+  }
+
+  String? _endpointOf(FMComponentRuntime runtime) {
+    for (final entry in _mounted.entries) {
+      if (identical(entry.value, runtime)) return entry.key;
+    }
+    return null;
+  }
+
 
   /// Switch a mounted domain as one transaction. A topology change or a newer
   /// overlapping request invalidates pending work. No callbacks run during publication.
@@ -14,7 +96,12 @@ class FMEngineDomainGraph {
     if (!identical(anchor._domainGraph, this)) {
       throw StateError('Anchor is not registered in this graph');
     }
+    final endpoint = _endpointOf(anchor);
+    final endpointIds = endpoint == null ? <String>{} : endpointDomain(endpoint);
     final members = domainOf(anchor);
+    for (final id in endpointIds) {
+      if (!target.manifest.components.contains(_kinds[id])) throw StateError('Unsupported endpoint: $id');
+    }
     final revision = _revision;
     final token = Object();
     for (final member in members) {
@@ -49,6 +136,9 @@ class FMEngineDomainGraph {
         previous[member] = member._renderer;
         member._renderer = prepared[member]!;
         member._engine = target;
+      }
+      for (final id in endpointIds) {
+        _engines[id] = target;
       }
       prepared.clear(); // Ownership transferred; rollback must not release these.
       for (final member in members) {
@@ -87,7 +177,7 @@ class FMEngineDomainGraph {
 
 
   void register(String id, Iterable<FMComponentRuntime> participants) {
-    if (id.isEmpty || _relations.containsKey(id)) {
+    if (id.isEmpty || _relations.containsKey(id) || _stableRelations.containsKey(id)) {
       throw StateError('Invalid or duplicate relation: $id');
     }
     final members = Set<FMComponentRuntime>.identity()..addAll(participants);
@@ -95,6 +185,7 @@ class FMEngineDomainGraph {
     final engine = members.first.engine;
     for (final member in members) {
       member._checkAlive();
+      if (_endpointOf(member) != null) throw StateError('Use stable endpoint relations');
       if (!identical(member.engine, engine)) {
         throw StateError('Strong relation requires the same engine instance');
       }
@@ -111,6 +202,10 @@ class FMEngineDomainGraph {
   }
 
   Set<FMComponentRuntime> domainOf(FMComponentRuntime member) {
+    final endpoint = _endpointOf(member);
+    if (endpoint != null) {
+      return Set.unmodifiable(endpointDomain(endpoint).map((id) => _mounted[id]).whereType<FMComponentRuntime>());
+    }
     final result = Set<FMComponentRuntime>.identity()..add(member);
     var changed = true;
     while (changed) {
@@ -127,6 +222,10 @@ class FMEngineDomainGraph {
   }
 
   void unregister(String id) {
+    if (_stableRelations.remove(id) != null) {
+      _revision++;
+      return;
+    }
     final removed = _relations.remove(id);
     if (removed == null) return;
     _revision++;
@@ -138,6 +237,8 @@ class FMEngineDomainGraph {
   }
 
   void _removeRuntime(FMComponentRuntime member) {
+    final endpoint = _endpointOf(member);
+    if (endpoint != null) unmountEndpoint(endpoint, member);
     final ids = _relations.entries.where((entry) => entry.value.contains(member))
         .map((entry) => entry.key).toList();
     for (final id in ids) {
