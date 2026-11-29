@@ -28,10 +28,9 @@ void main() {
     addTearDown(a.dispose);
     addTearDown(b.dispose);
     final graph = FMEngineDomainGraph()..register('ab', [a, b]);
-    var notifications = 0;
+    final observedEngines = <FMEngine>[];
     a.addListener(() {
-      expect(b.engine, same(target));
-      notifications++;
+      observedEngines.add(b.engine);
     });
     final switching = graph.switchDomain(a, target);
     b.update(const FMComponentState(selected: true), const FMParameters());
@@ -42,7 +41,8 @@ void main() {
     expect(b.engine, same(target));
     expect(target.created.where((r) => r.state?.selected == true).length, 1);
     expect(old.created.every((r) => r.disposals == 1), isTrue);
-    expect(notifications, 1);
+    expect(observedEngines, hasLength(1));
+    expect(observedEngines.single, same(target));
   });
 
   testWidgets('failed member preparation rolls back whole domain', (tester) async {
