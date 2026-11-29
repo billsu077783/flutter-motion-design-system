@@ -7,7 +7,7 @@ import 'scene_texture.dart';
 
 import 'glass_material.dart';
 export 'glass_material.dart';
-class _GlassPainter extends CustomPainter{_GlassPainter(this.image,this.soft,this.shader,this.p,this.progress,this.dark,this.model,this.environment,this.diagnostic,this.profile,this.dual,{this.componentRadius, this.componentHalfSize = const Size(124, 33)});final double? componentRadius;final Size componentHalfSize;final Map<String,double> dual;final int profile;final int diagnostic;final ui.Image image,soft,environment;final ui.FragmentShader shader;final Map<String,double> p;final double progress,model;final bool dark;@override void paint(Canvas c,Size s){final values=[s.width,s.height,progress,dark?1.0:0.0,model==0?diagnostic.toDouble():model,for(final k in ['ior','roughness','thickness','transmission','envMapIntensity','bevel','depth','tint','angle','exposure','blur','rimLight','shadow','crown','refraction','highlight','bevelWidth','fresnel','contrast','dispersion','edgeHighlight','highlightWidth','surfaceReflection','ambientLift','refractionDetail']) k=='angle'?p[k]!*math.pi/180:p[k]!];for(int i=0;i<values.length;i++){shader.setFloat(i,values[i]);}if(model==0){shader.setFloat(values.length,profile.toDouble());int j=values.length+1;for(final key in [...dualSpecs.keys,...adaptiveSpecs.keys]){shader.setFloat(j++,dual[key]!);}if(componentRadius!=null){shader.setFloat(j++,componentHalfSize.width);shader.setFloat(j++,componentHalfSize.height);shader.setFloat(j++,componentRadius!);}}shader.setImageSampler(0,image);shader.setImageSampler(1,soft);if(model==0)shader.setImageSampler(2,environment);c.drawRect(Offset.zero&s,Paint()..shader=shader);}@override bool shouldRepaint(covariant _GlassPainter oldDelegate)=>true;}
+class _GlassPainter extends CustomPainter{_GlassPainter(this.image,this.soft,this.shader,this.p,this.progress,this.dark,this.model,this.environment,this.diagnostic,this.profile,this.dual,{this.componentRadius, this.componentHalfSize = const Size(124, 33), this.opticalViewport = const Size(320, 200)});final Size opticalViewport;final double? componentRadius;final Size componentHalfSize;final Map<String,double> dual;final int profile;final int diagnostic;final ui.Image image,soft,environment;final ui.FragmentShader shader;final Map<String,double> p;final double progress,model;final bool dark;@override void paint(Canvas c,Size s){final values=[s.width,s.height,progress,dark?1.0:0.0,model==0?diagnostic.toDouble():model,for(final k in ['ior','roughness','thickness','transmission','envMapIntensity','bevel','depth','tint','angle','exposure','blur','rimLight','shadow','crown','refraction','highlight','bevelWidth','fresnel','contrast','dispersion','edgeHighlight','highlightWidth','surfaceReflection','ambientLift','refractionDetail']) k=='angle'?p[k]!*math.pi/180:p[k]!];for(int i=0;i<values.length;i++){shader.setFloat(i,values[i]);}if(model==0){shader.setFloat(values.length,profile.toDouble());int j=values.length+1;for(final key in [...dualSpecs.keys,...adaptiveSpecs.keys]){shader.setFloat(j++,dual[key]!);}if(componentRadius!=null){shader.setFloat(j++,componentHalfSize.width);shader.setFloat(j++,componentHalfSize.height);shader.setFloat(j++,componentRadius!);shader.setFloat(j++,opticalViewport.width);shader.setFloat(j++,opticalViewport.height);}}shader.setImageSampler(0,image);shader.setImageSampler(1,soft);if(model==0)shader.setImageSampler(2,environment);c.drawRect(Offset.zero&s,Paint()..shader=shader);}@override bool shouldRepaint(covariant _GlassPainter oldDelegate)=>true;}
 
 
 /// Shared shader program; each renderer owns its own shader.
@@ -67,9 +67,10 @@ Map<String, double> fmGlassDisabledOptics(Map<String, double> normal) {
 /// Geometry in the optical reference coordinate system, independent of layout pixels.
 @immutable
 class FMGlassGeometry {
-  const FMGlassGeometry({this.halfSize = const Size(124, 33), this.radius = 28.8});
+  const FMGlassGeometry({this.halfSize = const Size(124, 33), this.radius = 28.8, this.opticalViewport = referenceSize});
   final Size halfSize;
   final double radius;
+  final Size opticalViewport;
   /// Converts logical component dimensions into the existing optical viewport.
   factory FMGlassGeometry.fromLayout(Size viewport, Size component, double cornerRadius) {
     if (viewport.isEmpty || component.isEmpty || !viewport.isFinite ||
@@ -77,15 +78,17 @@ class FMGlassGeometry {
         component.width > viewport.width || component.height > viewport.height) {
       throw ArgumentError('Invalid glass layout geometry');
     }
+    final scale = referenceSize.width / viewport.width;
     return FMGlassGeometry(
-      halfSize: Size(component.width * 160 / viewport.width, component.height * 100 / viewport.height),
-      radius: cornerRadius * 320 / viewport.width,
+      halfSize: Size(component.width * scale / 2, component.height * scale / 2),
+      radius: cornerRadius * scale,
+      opticalViewport: Size(viewport.width * scale, viewport.height * scale),
     );
   }
   static const referenceSize = Size(320, 200);
   EdgeInsets interactionInsets(Size viewport) => EdgeInsets.symmetric(
-    horizontal: viewport.width * (0.5 - halfSize.width / referenceSize.width).clamp(0.0, 0.5).toDouble(),
-    vertical: viewport.height * (0.5 - halfSize.height / referenceSize.height).clamp(0.0, 0.5),
+    horizontal: viewport.width * (0.5 - halfSize.width / opticalViewport.width).clamp(0.0, 0.5).toDouble(),
+    vertical: viewport.height * (0.5 - halfSize.height / opticalViewport.height).clamp(0.0, 0.5),
   );
 }
 
@@ -175,7 +178,7 @@ class FMGlassRenderer implements FMAnimatedRenderer {
   void paint(Canvas canvas, Size size) {
     final textures = _textures;
     if (!_attached || _disposed || textures == null) return;
-    _GlassPainter(textures.scene, textures.soft, _shader, _effectiveOptics ??= _resolveOptics(), _spring.value, _dark, 0, textures.environment, 0, 5, lighting, componentRadius: geometry.radius, componentHalfSize: geometry.halfSize).paint(canvas,size);
+    _GlassPainter(textures.scene, textures.soft, _shader, _effectiveOptics ??= _resolveOptics(), _spring.value, _dark, 0, textures.environment, 0, 5, lighting, componentRadius: geometry.radius, componentHalfSize: geometry.halfSize, opticalViewport: geometry.opticalViewport).paint(canvas,size);
   }
   @override
   void detach() { _attached = false; _textures?.dispose(); _textures = null; }

@@ -18,6 +18,20 @@ void main(List<String> args) {
     }
     output = output.replaceFirst(entry.key, entry.value);
   }
+  // Apply responsive viewport mapping after the frozen optical transformations.
+  const viewportReplacements = <String, String>{
+    "uniform float componentRadius;": "uniform float componentRadius;\nuniform vec2 opticalViewport;",
+    "p/vec2(320.,200.)": "p/opticalViewport",
+    "FlutterFragCoord().xy/size*vec2(320.,200.)": "FlutterFragCoord().xy/size*opticalViewport",
+    "xy-vec2(160.,100.)": "xy-opticalViewport*.5",
+    "size.x/320.": "size.x/opticalViewport.x",
+  };
+  for (final entry in viewportReplacements.entries) {
+    if (!output.contains(entry.key)) {
+      throw StateError('Viewport source contract changed: ${entry.key}');
+    }
+    output = output.replaceAll(entry.key, entry.value);
+  }
   final target = File('../../packages/fmds/shaders/component_glass.frag');
   if (args.contains('--check')) {
     if (target.readAsStringSync() != output) {
