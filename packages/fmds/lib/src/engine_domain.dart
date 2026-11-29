@@ -126,6 +126,14 @@ class FMEngineDomainGraph {
     return engine;
   }
 
+  /// Invalidate pending endpoint transactions without changing committed engines.
+  void cancelEndpointSwitch(String anchor) {
+    if (!_engines.containsKey(anchor)) return;
+    for (final id in endpointDomain(anchor)) {
+      _endpointRequests.remove(id);
+    }
+  }
+
   Future<bool> switchEndpointDomain(String anchor, FMEngine target) {
     final ids = endpointDomain(anchor);
     return _switch(ids.map((id) => _mounted[id]).whereType<FMComponentRuntime>().toSet(), ids, target);

@@ -9,3 +9,5 @@ export 'src/runtime.dart';
 export 'src/scene_texture.dart';
 export 'src/spring.dart';
 export 'src/engine_binding.dart';
+
+export 'src/engine_domain_scope.dart';
