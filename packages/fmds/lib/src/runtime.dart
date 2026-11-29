@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter/scheduler.dart';
 import 'engine.dart';
+part 'engine_domain.dart';
 
 /// Owns one component renderer, not the shared engine.
 class FMComponentRuntime extends ChangeNotifier {
@@ -18,6 +19,13 @@ class FMComponentRuntime extends ChangeNotifier {
   final void Function(FMComponentRenderer)? configureRenderer;
   late FMComponentRenderer _renderer;
   late FMEngine _engine;
+  FMEngineDomainGraph? _domainGraph;
+
+  void _checkIndependentSwitch(FMEngine target) {
+    if (_domainGraph != null && !identical(target, _engine)) {
+      throw StateError('Engine switch requires domain coordination');
+    }
+  }
   FMEngine get engine => _engine;
 
   /// Invalidates an outstanding asynchronous switch without changing state.
@@ -112,6 +120,8 @@ class FMComponentRuntime extends ChangeNotifier {
   /// The engine must already be initialized. Prepare before replacing.
   void replaceEngine(FMEngine engine) {
     _checkAlive();
+    _checkIndependentSwitch(engine);
+    if (identical(engine, _engine)) return;
     _switchGeneration++;
     _commitEngine(engine);
   }
@@ -121,6 +131,8 @@ class FMComponentRuntime extends ChangeNotifier {
   /// Initialization failures propagate without replacing the current renderer.
   Future<bool> switchEngine(FMEngine engine) async {
     _checkAlive();
+    _checkIndependentSwitch(engine);
+    if (identical(engine, _engine)) return true;
     final generation = ++_switchGeneration;
     if (!engine.manifest.components.contains(kind)) {
       throw StateError('Unsupported component: $kind');
@@ -167,6 +179,7 @@ class FMComponentRuntime extends ChangeNotifier {
   @override
   void dispose() {
     if (_disposed) return;
+    _domainGraph?._removeRuntime(this);
     _disposed = true;
     _switchGeneration++;
     _ticker?.dispose();
