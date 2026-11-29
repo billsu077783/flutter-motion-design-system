@@ -3,6 +3,8 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:fmds/fmds.dart';
+import 'preview/lab_parameters.dart';
+import 'preview/lab_painter.dart';
 import 'preview/button_preview.dart';
 import 'preview/preview_environment.dart';
 import 'preview/preview_shell.dart';

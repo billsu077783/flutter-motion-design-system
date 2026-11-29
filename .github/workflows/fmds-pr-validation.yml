@@ -21,7 +21,9 @@ jobs:
           flutter-version: '3.38.5'
       - name: Check repository import boundaries
         working-directory: .
-        run: python3 tools/check_boundaries.py
+        run: |
+          python3 tools/check_boundaries.py
+          python3 tools/check_package_contents.py
       - run: flutter --version
       - name: Validate independent FMDS package
         working-directory: packages/fmds

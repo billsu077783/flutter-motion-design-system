@@ -2,6 +2,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 python3 tools/check_boundaries.py
+python3 tools/check_package_contents.py
 for project in packages/fmds apps/render_lab; do
   (
     cd "$project"
