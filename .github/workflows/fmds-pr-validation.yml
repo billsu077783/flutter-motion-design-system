@@ -24,6 +24,7 @@ jobs:
         run: |
           python3 tools/check_boundaries.py
           python3 tools/check_package_contents.py
+          python3 tools/test_pages_impact.py
       - run: flutter --version
       - name: Validate independent FMDS package
         working-directory: packages/fmds
