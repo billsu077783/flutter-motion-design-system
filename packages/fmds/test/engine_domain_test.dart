@@ -20,7 +20,44 @@ class RecordingEngine extends MultiEngine {
   }
 }
 
+class NamedDomainEngine implements FMEngine {
+  NamedDomainEngine(this.id);
+  final String id;
+  @override
+  FMEngineManifest get manifest => FMEngineManifest(id: id, version: '1',
+      components: {FMComponentKind.button});
+  @override
+  Future<void> initialize() async {}
+  @override
+  FMComponentRenderer createRenderer(FMComponentKind kind) => TestRenderer();
+  @override
+  void dispose() {}
+}
+
 void main() {
+  testWidgets('resolve and switch a fully unmounted domain', (tester) async {
+    final old = NamedDomainEngine('old'), target = NamedDomainEngine('target');
+    final registry = FMEngineRegistry()..register(old)..register(target);
+    final graph = FMEngineDomainGraph()
+      ..declareEndpoint('a', FMComponentKind.button, old)
+      ..declareEndpoint('b', FMComponentKind.button, old)
+      ..registerEndpoints('ab', ['a', 'b']);
+    expect(graph.resolveEndpointEngine('a', registry, appDefault: 'old',
+        memberExplicit: {'b': 'target'}), same(target));
+    expect(graph.resolveEndpointEngine('a', registry, appDefault: 'old',
+        domainScope: 'target'), same(target));
+    expect(() => graph.resolveEndpointEngine('a', registry, appDefault: 'old',
+        memberInherited: {'b': 'target'}), throwsStateError);
+    expect(() => graph.resolveEndpointEngine('a', registry, appDefault: 'old',
+        domainExplicit: 'old', memberExplicit: {'b': 'target'}), throwsStateError);
+    final switching = graph.switchEndpointDomain('a', target);
+    await tester.pump();
+    await tester.pump();
+    expect(await switching, isTrue);
+    expect(graph.engineOfEndpoint('a'), same(target));
+    expect(graph.engineOfEndpoint('b'), same(target));
+  });
+
   testWidgets('stable unmounted endpoint retains domain target and rejects stale mount', (tester) async {
     final old = MultiEngine(), target = MultiEngine();
     final graph = FMEngineDomainGraph()

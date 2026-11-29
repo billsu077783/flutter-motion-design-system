@@ -6,6 +6,7 @@ class FMEngineDomainGraph {
   final Map<String, Set<FMComponentRuntime>> _relations = {};
   final Map<FMComponentRuntime, Object> _requests = Map.identity();
   int _revision = 0;
+  final Map<String, Object> _endpointRequests = {};
   final Map<String, FMComponentKind> _kinds = {};
   final Map<String, FMEngine> _engines = {};
   final Map<String, FMComponentRuntime> _mounted = {};
@@ -98,7 +99,39 @@ class FMEngineDomainGraph {
     }
     final endpoint = _endpointOf(anchor);
     final endpointIds = endpoint == null ? <String>{} : endpointDomain(endpoint);
-    final members = domainOf(anchor);
+    return _switch(domainOf(anchor), endpointIds, target);
+  }
+
+  /// Resolves the entire declared domain, including unmounted endpoints.
+  FMEngine resolveEndpointEngine(String anchor, FMEngineRegistry registry, {
+    String? domainExplicit, Map<String, String> memberExplicit = const {},
+    String? domainScope, Map<String, String> memberInherited = const {},
+    required String appDefault,
+  }) {
+    final ids = endpointDomain(anchor);
+    final explicit = ids.map((id) => memberExplicit[id]).whereType<String>().toSet();
+    if (explicit.length > 1 || (domainExplicit != null && explicit.any((id) => id != domainExplicit))) {
+      throw StateError('Conflicting explicit domain engines');
+    }
+    String? selected = domainExplicit ?? (explicit.isEmpty ? null : explicit.single) ?? domainScope;
+    if (selected == null) {
+      final inherited = ids.map((id) => memberInherited[id] ?? appDefault).toSet();
+      if (inherited.length != 1) throw StateError('Ambiguous inherited domain engines');
+      selected = inherited.single;
+    }
+    final engine = registry.resolve(selected, _kinds[anchor]!);
+    for (final id in ids) {
+      registry.resolve(selected, _kinds[id]!);
+    }
+    return engine;
+  }
+
+  Future<bool> switchEndpointDomain(String anchor, FMEngine target) {
+    final ids = endpointDomain(anchor);
+    return _switch(ids.map((id) => _mounted[id]).whereType<FMComponentRuntime>().toSet(), ids, target);
+  }
+
+  Future<bool> _switch(Set<FMComponentRuntime> members, Set<String> endpointIds, FMEngine target) async {
     for (final id in endpointIds) {
       if (!target.manifest.components.contains(_kinds[id])) throw StateError('Unsupported endpoint: $id');
     }
@@ -112,11 +145,15 @@ class FMEngineDomainGraph {
     for (final member in members) {
       _requests[member] = token;
     }
-    bool valid() => revision == _revision && members.every((member) =>
+    for (final id in endpointIds) {
+      _endpointRequests[id] = token;
+    }
+    bool valid() => revision == _revision && endpointIds.every((id) => identical(_endpointRequests[id], token)) && members.every((member) =>
         !member._disposed && identical(_requests[member], token));
     final prepared = <FMComponentRuntime, FMComponentRenderer>{};
     try {
-      if (members.every((member) => identical(member.engine, target))) return true;
+      if (members.every((member) => identical(member.engine, target)) &&
+          endpointIds.every((id) => identical(_engines[id], target))) return true;
       await target.initialize();
       if (!valid()) return false;
       await SchedulerBinding.instance.endOfFrame;
@@ -154,6 +191,9 @@ class FMEngineDomainGraph {
     } finally {
       for (final renderer in prepared.values) {
         _release(renderer);
+      }
+      for (final id in endpointIds) {
+        if (identical(_endpointRequests[id], token)) _endpointRequests.remove(id);
       }
       for (final member in members) {
         if (identical(_requests[member], token)) _requests.remove(member);
