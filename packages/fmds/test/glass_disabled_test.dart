@@ -3,7 +3,7 @@ import 'package:fmds/fmds.dart';
 
 void main() {
   test('disabled optics attenuate reflection without mutating normal optics', () {
-    final normal = specs.map((key, value) => MapEntry(key, value[3]));
+    final normal = FMGlassMaterial().optics;
     final before = Map<String, double>.of(normal);
     final disabled = fmGlassDisabledOptics(normal);
     expect(normal, before);
