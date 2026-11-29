@@ -54,7 +54,7 @@ class FMEngineDomainGraph {
       for (final member in members) {
         if (!member._disposed) {
           _reporting(() => member._syncTicker());
-          _reporting(() => member.notifyListeners());
+          _reporting(member._notifyDomainCommit);
         }
       }
       for (final renderer in previous.values) {

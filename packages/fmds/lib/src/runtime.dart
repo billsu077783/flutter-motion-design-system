@@ -1,5 +1,4 @@
 import 'package:flutter/widgets.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/scheduler.dart';
 import 'engine.dart';
 part 'engine_domain.dart';
@@ -145,6 +144,9 @@ class FMComponentRuntime extends ChangeNotifier {
     _commitEngine(engine);
     return true;
   }
+
+  // Domain publication is complete before the runtime emits its notification.
+  void _notifyDomainCommit() => notifyListeners();
 
   void _commitEngine(FMEngine engine) {
     final next = _prepare(engine);
