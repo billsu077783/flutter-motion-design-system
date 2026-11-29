@@ -9,6 +9,7 @@ class FMComponentRuntime extends ChangeNotifier {
     FMParameters parameters = const FMParameters(), TickerProvider? vsync, this.configureRenderer})
       : _state = state, _parameters = parameters {
     _renderer = _prepare(engine);
+    _engine = engine;
     _ticker = vsync?.createTicker(_tick);
     _syncTicker();
   }
@@ -16,6 +17,11 @@ class FMComponentRuntime extends ChangeNotifier {
   final FMComponentKind kind;
   final void Function(FMComponentRenderer)? configureRenderer;
   late FMComponentRenderer _renderer;
+  late FMEngine _engine;
+  FMEngine get engine => _engine;
+
+  /// Invalidates an outstanding asynchronous switch without changing state.
+  void cancelEngineSwitch() { _switchGeneration++; }
   FMComponentState _state;
   FMParameters _parameters;
   bool _disposed = false;
@@ -131,6 +137,7 @@ class FMComponentRuntime extends ChangeNotifier {
     final next = _prepare(engine);
     final previous = _renderer;
     _renderer = next;
+    _engine = engine;
     _syncTicker();
     try {
       previous.detach();
