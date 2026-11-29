@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fmds/fmds.dart';
 import 'runtime_test.dart' show TestEngine, TestRenderer;
@@ -34,7 +35,66 @@ class NamedDomainEngine implements FMEngine {
   void dispose() {}
 }
 
+class DeferredDomainEngine extends MultiEngine {
+  final ready = Completer<void>();
+  @override
+  Future<void> initialize() => ready.future;
+}
+
 void main() {
+  testWidgets('unrelated topology does not cancel pending domain switch', (tester) async {
+    final old = MultiEngine(), target = DeferredDomainEngine();
+    final graph = FMEngineDomainGraph()
+      ..declareEndpoint('a', FMComponentKind.button, old)
+      ..declareEndpoint('b', FMComponentKind.button, old)
+      ..declareEndpoint('c', FMComponentKind.button, old)
+      ..declareEndpoint('d', FMComponentKind.button, old)
+      ..registerEndpoints('ab', ['a', 'b']);
+    final switching = graph.switchEndpointDomain('a', target);
+    graph.registerEndpoints('cd', ['c', 'd']);
+    graph.unregister('cd');
+    target.ready.complete();
+    await tester.pump();
+    await tester.pump();
+    expect(await switching, isTrue);
+    expect(graph.engineOfEndpoint('b'), same(target));
+    expect(graph.engineOfEndpoint('c'), same(old));
+  });
+
+  testWidgets('affected topology invalidates switch even after edge restoration', (tester) async {
+    final old = MultiEngine(), target = DeferredDomainEngine();
+    final graph = FMEngineDomainGraph()
+      ..declareEndpoint('a', FMComponentKind.button, old)
+      ..declareEndpoint('b', FMComponentKind.button, old)
+      ..registerEndpoints('ab', ['a', 'b']);
+    final switching = graph.switchEndpointDomain('a', target);
+    graph.unregister('ab');
+    graph.registerEndpoints('ab', ['a', 'b']);
+    target.ready.complete();
+    await tester.pump();
+    expect(await switching, isFalse);
+    expect(graph.engineOfEndpoint('a'), same(old));
+    expect(graph.engineOfEndpoint('b'), same(old));
+  });
+
+  testWidgets('latest overlapping domain request wins', (tester) async {
+    final old = MultiEngine(), slow = DeferredDomainEngine(), fast = MultiEngine();
+    final graph = FMEngineDomainGraph()
+      ..declareEndpoint('a', FMComponentKind.button, old)
+      ..declareEndpoint('b', FMComponentKind.button, old)
+      ..registerEndpoints('ab', ['a', 'b']);
+    final older = graph.switchEndpointDomain('a', slow);
+    final newer = graph.switchEndpointDomain('b', fast);
+    await tester.pump();
+    await tester.pump();
+    expect(await newer, isTrue);
+    slow.ready.complete();
+    await tester.pump();
+    expect(await older, isFalse);
+    expect(graph.engineOfEndpoint('a'), same(fast));
+    expect(graph.engineOfEndpoint('b'), same(fast));
+  });
+
   testWidgets('resolve and switch a fully unmounted domain', (tester) async {
     final old = NamedDomainEngine('old'), target = NamedDomainEngine('target');
     final registry = FMEngineRegistry()..register(old)..register(target);

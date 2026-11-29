@@ -5,7 +5,6 @@ part of 'runtime.dart';
 class FMEngineDomainGraph {
   final Map<String, Set<FMComponentRuntime>> _relations = {};
   final Map<FMComponentRuntime, Object> _requests = Map.identity();
-  int _revision = 0;
   final Map<String, Object> _endpointRequests = {};
   final Map<String, FMComponentKind> _kinds = {};
   final Map<String, FMEngine> _engines = {};
@@ -17,7 +16,7 @@ class FMEngineDomainGraph {
     if (!engine.manifest.components.contains(kind)) throw StateError('Unsupported endpoint kind');
     _kinds[id] = kind;
     _engines[id] = engine;
-    _revision++;
+
   }
 
   FMEngine engineOfEndpoint(String id) =>
@@ -50,8 +49,11 @@ class FMEngineDomainGraph {
     for (final id in ids) {
       if (!identical(engineOfEndpoint(id), engine)) throw StateError('Conflicting endpoint engines');
     }
+    for (final id in ids) {
+      cancelEndpointSwitch(id);
+    }
     _stableRelations[relationId] = ids;
-    _revision++;
+
   }
 
   void mountEndpoint(String id, FMComponentRuntime runtime) {
@@ -61,25 +63,28 @@ class FMEngineDomainGraph {
       throw StateError('Incompatible endpoint mount: $id');
     }
     runtime.cancelEngineSwitch();
+    cancelEndpointSwitch(id);
     _mounted[id] = runtime;
     runtime._domainGraph = this;
-    _revision++;
+
   }
 
   void unmountEndpoint(String id, FMComponentRuntime runtime) {
     if (!identical(_mounted[id], runtime)) return;
+    cancelEndpointSwitch(id);
     _mounted.remove(id);
     runtime._domainGraph = null;
-    _revision++;
+
   }
 
   void removeEndpoint(String id) {
     if (_mounted.containsKey(id) || _stableRelations.values.any((edge) => edge.contains(id))) {
       throw StateError('Endpoint still in use: $id');
     }
+    cancelEndpointSwitch(id);
     _kinds.remove(id);
     _engines.remove(id);
-    _revision++;
+
   }
 
   String? _endpointOf(FMComponentRuntime runtime) {
@@ -143,7 +148,6 @@ class FMEngineDomainGraph {
     for (final id in endpointIds) {
       if (!target.manifest.components.contains(_kinds[id])) throw StateError('Unsupported endpoint: $id');
     }
-    final revision = _revision;
     final token = Object();
     for (final member in members) {
       if (!target.manifest.components.contains(member.kind)) {
@@ -156,7 +160,7 @@ class FMEngineDomainGraph {
     for (final id in endpointIds) {
       _endpointRequests[id] = token;
     }
-    bool valid() => revision == _revision && endpointIds.every((id) => identical(_endpointRequests[id], token)) && members.every((member) =>
+    bool valid() => endpointIds.every((id) => identical(_endpointRequests[id], token)) && members.every((member) =>
         !member._disposed && identical(_requests[member], token));
     final prepared = <FMComponentRuntime, FMComponentRenderer>{};
     try {
@@ -241,7 +245,12 @@ class FMEngineDomainGraph {
         throw StateError('Runtime already belongs to another relationship graph');
       }
     }
-    _revision++;
+
+    for (final member in members) {
+      for (final affected in domainOf(member)) {
+        _requests.remove(affected);
+      }
+    }
     _relations[id] = members;
     for (final member in members) {
       member.cancelEngineSwitch();
@@ -270,13 +279,20 @@ class FMEngineDomainGraph {
   }
 
   void unregister(String id) {
-    if (_stableRelations.remove(id) != null) {
-      _revision++;
+    final stable = _stableRelations[id];
+    if (stable != null) {
+      cancelEndpointSwitch(stable.first);
+      _stableRelations.remove(id);
+
       return;
     }
-    final removed = _relations.remove(id);
+    final removed = _relations[id];
     if (removed == null) return;
-    _revision++;
+    for (final member in domainOf(removed.first)) {
+      _requests.remove(member);
+    }
+    _relations.remove(id);
+
     for (final member in removed) {
       if (!_relations.values.any((edge) => edge.contains(member))) {
         member._domainGraph = null;
