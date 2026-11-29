@@ -21,8 +21,21 @@ Future<ui.Image> fmBlurTexture(ui.Image source, double sigma) async {
 
 /// Owns independent handles; callers may release their original handles.
 class FMSceneTextures {
-  FMSceneTextures(ui.Image scene, ui.Image soft, ui.Image environment)
-      : scene = scene.clone(), soft = soft.clone(), environment = environment.clone();
+  factory FMSceneTextures(ui.Image scene, ui.Image soft, ui.Image environment) {
+    final ownedScene = scene.clone();
+    ui.Image? ownedSoft;
+    try {
+      ownedSoft = soft.clone();
+      final ownedEnvironment = environment.clone();
+      return FMSceneTextures._(ownedScene, ownedSoft, ownedEnvironment);
+    } catch (_) {
+      ownedScene.dispose();
+      ownedSoft?.dispose();
+      rethrow;
+    }
+  }
+
+  FMSceneTextures._(this.scene, this.soft, this.environment);
   final ui.Image scene, soft, environment;
   bool _disposed = false;
   void dispose() {

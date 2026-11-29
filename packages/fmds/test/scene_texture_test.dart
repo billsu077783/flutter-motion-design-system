@@ -21,6 +21,39 @@ void main() {
     textures.dispose();
     textures.dispose();
   });
+  test('independent texture owners can be released in either order', () async {
+    final source = await image();
+    final first = FMSceneTextures(source, source, source);
+    final second = FMSceneTextures(first.scene, first.soft, first.environment);
+    source.dispose();
+    first.dispose();
+    try {
+      expect(await second.scene.toByteData(), isNotNull);
+      expect(await second.soft.toByteData(), isNotNull);
+      expect(await second.environment.toByteData(), isNotNull);
+    } finally {
+      second.dispose();
+    }
+  });
+  test('blur validates input and does not consume the source', () async {
+    final source = await image();
+    try {
+      await expectLater(fmBlurTexture(source, -1), throwsArgumentError);
+      await expectLater(fmBlurTexture(source, double.nan), throwsArgumentError);
+      final blurred = await fmBlurTexture(source, 0);
+      try {
+        final actual = (await blurred.toByteData())!;
+        final expected = (await source.toByteData())!;
+        expect(actual.buffer.asUint8List(actual.offsetInBytes, actual.lengthInBytes),
+            expected.buffer.asUint8List(expected.offsetInBytes, expected.lengthInBytes));
+      } finally {
+        blurred.dispose();
+      }
+      expect(await source.toByteData(), isNotNull);
+    } finally {
+      source.dispose();
+    }
+  });
   test('background crop preserves expected pixels', () async {
     final source = await image();
     try {
