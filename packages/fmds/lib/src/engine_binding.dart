@@ -13,12 +13,18 @@ class FMEngineBinding extends StatefulWidget {
     required this.onError,
     required this.child,
     this.engineId,
-  });
+    this.domainGraph,
+    this.endpointId,
+  // A domain binding consumes the committed domain selection, not local scope.
+
+  }) : assert((domainGraph == null) == (endpointId == null));
 
   final FMComponentRuntime runtime;
   final FMEngineRegistry registry;
   final String appDefault;
   final String? engineId;
+  final FMEngineDomainGraph? domainGraph;
+  final String? endpointId;
   final void Function(Object error, StackTrace stack) onError;
   final Widget child;
 
@@ -29,6 +35,42 @@ class FMEngineBinding extends StatefulWidget {
 class _FMEngineBindingState extends State<FMEngineBinding> {
   int _generation = 0;
   FMEngine? _requested;
+  FMEngineDomainGraph? _attachedGraph;
+  String? _attachedId;
+  FMComponentRuntime? _attachedRuntime;
+
+  void _detachEndpoint() {
+    final runtime = _attachedRuntime;
+    if (runtime != null) {
+      _attachedGraph!.unmountEndpoint(_attachedId!, runtime);
+    }
+    _attachedGraph = null;
+    _attachedId = null;
+    _attachedRuntime = null;
+  }
+
+  void _resolveDomain() {
+    final generation = ++_generation;
+    final graph = widget.domainGraph!;
+    final id = widget.endpointId!;
+    final runtime = widget.runtime;
+    try {
+      final target = graph.engineOfEndpoint(id);
+      if (widget.engineId != null && !identical(widget.registry.resolve(widget.engineId!, runtime.kind), target)) {
+        throw StateError('Explicit component engine conflicts with committed domain');
+      }
+      if (!identical(_attachedRuntime, runtime)) {
+        graph.mountEndpoint(id, runtime);
+        _attachedGraph = graph;
+        _attachedId = id;
+        _attachedRuntime = runtime;
+      }
+    } catch (error, stack) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && generation == _generation) widget.onError(error, stack);
+      });
+    }
+  }
 
   @override
   void didChangeDependencies() {
@@ -39,7 +81,10 @@ class _FMEngineBindingState extends State<FMEngineBinding> {
   @override
   void didUpdateWidget(covariant FMEngineBinding oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (!identical(oldWidget.runtime, widget.runtime)) {
+    if (!identical(oldWidget.runtime, widget.runtime) ||
+        !identical(oldWidget.domainGraph, widget.domainGraph) ||
+        oldWidget.endpointId != widget.endpointId) {
+      _detachEndpoint();
       oldWidget.runtime.cancelEngineSwitch();
       _requested = null;
     }
@@ -47,6 +92,10 @@ class _FMEngineBindingState extends State<FMEngineBinding> {
   }
 
   void _resolve() {
+    if (widget.domainGraph != null) {
+      _resolveDomain();
+      return;
+    }
     final id = FMEngineScope.resolve(context,
         explicit: widget.engineId, appDefault: widget.appDefault);
     final runtime = widget.runtime;
@@ -83,6 +132,7 @@ class _FMEngineBindingState extends State<FMEngineBinding> {
   @override
   void dispose() {
     _generation++;
+    _detachEndpoint();
     widget.runtime.cancelEngineSwitch();
     super.dispose();
   }
