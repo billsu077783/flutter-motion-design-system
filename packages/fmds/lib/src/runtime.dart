@@ -19,6 +19,7 @@ class FMComponentRuntime extends ChangeNotifier {
   FMComponentState _state;
   FMParameters _parameters;
   bool _disposed = false;
+  int _switchGeneration = 0;
   Ticker? _ticker;
   Duration _last = Duration.zero;
 
@@ -105,6 +106,28 @@ class FMComponentRuntime extends ChangeNotifier {
   /// The engine must already be initialized. Prepare before replacing.
   void replaceEngine(FMEngine engine) {
     _checkAlive();
+    _switchGeneration++;
+    _commitEngine(engine);
+  }
+
+  /// Initializes the target while the current renderer remains active.
+  /// Returns false when superseded or disposed before the frame boundary.
+  /// Initialization failures propagate without replacing the current renderer.
+  Future<bool> switchEngine(FMEngine engine) async {
+    _checkAlive();
+    final generation = ++_switchGeneration;
+    if (!engine.manifest.components.contains(kind)) {
+      throw StateError('Unsupported component: $kind');
+    }
+    await engine.initialize();
+    if (_disposed || generation != _switchGeneration) return false;
+    await SchedulerBinding.instance.endOfFrame;
+    if (_disposed || generation != _switchGeneration) return false;
+    _commitEngine(engine);
+    return true;
+  }
+
+  void _commitEngine(FMEngine engine) {
     final next = _prepare(engine);
     final previous = _renderer;
     _renderer = next;
@@ -138,6 +161,7 @@ class FMComponentRuntime extends ChangeNotifier {
   void dispose() {
     if (_disposed) return;
     _disposed = true;
+    _switchGeneration++;
     _ticker?.dispose();
     _ticker = null;
     try {

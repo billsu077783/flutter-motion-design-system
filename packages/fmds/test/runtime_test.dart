@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fmds/fmds.dart';
@@ -38,6 +39,13 @@ class TestEngine implements FMEngine {
   void dispose() {}
 }
 
+class DeferredTestEngine extends TestEngine {
+  DeferredTestEngine(super.renderer);
+  final ready = Completer<void>();
+  @override
+  Future<void> initialize() => ready.future;
+}
+
 class AnimatedTestRenderer extends TestRenderer implements FMAnimatedRenderer {
   int frames = 0;
   @override
@@ -47,6 +55,58 @@ class AnimatedTestRenderer extends TestRenderer implements FMAnimatedRenderer {
 }
 
 void main() {
+  testWidgets('async switch retains active renderer and transfers latest state', (tester) async {
+    final first = TestRenderer();
+    final next = DeferredTestEngine(TestRenderer());
+    final runtime = FMComponentRuntime(kind: FMComponentKind.button, engine: TestEngine(first));
+    addTearDown(runtime.dispose);
+    final switching = runtime.switchEngine(next);
+    runtime.update(const FMComponentState(selected: true), const FMParameters());
+    expect(first.disposals, 0);
+    expect(next.renderer.attaches, 0);
+    next.ready.complete();
+    await tester.pump();
+    await tester.pump();
+    expect(await switching, isTrue);
+    expect(next.renderer.state?.selected, isTrue);
+    expect(first.disposals, 1);
+  });
+
+  testWidgets('latest async switch wins and disposed runtime cancels pending switch', (tester) async {
+    final first = TestRenderer();
+    final slow = DeferredTestEngine(TestRenderer());
+    final fast = DeferredTestEngine(TestRenderer());
+    final runtime = FMComponentRuntime(kind: FMComponentKind.button, engine: TestEngine(first));
+    addTearDown(runtime.dispose);
+    final older = runtime.switchEngine(slow);
+    final newer = runtime.switchEngine(fast);
+    fast.ready.complete();
+    await tester.pump();
+    await tester.pump();
+    expect(await newer, isTrue);
+    slow.ready.complete();
+    expect(await older, isFalse);
+    expect(slow.renderer.attaches, 0);
+    final pending = DeferredTestEngine(TestRenderer());
+    final cancelled = runtime.switchEngine(pending);
+    runtime.dispose();
+    pending.ready.complete();
+    expect(await cancelled, isFalse);
+    expect(pending.renderer.attaches, 0);
+  });
+
+  test('async initialization failure retains current renderer', () async {
+    final first = TestRenderer();
+    final next = DeferredTestEngine(TestRenderer());
+    final runtime = FMComponentRuntime(kind: FMComponentKind.button, engine: TestEngine(first));
+    addTearDown(runtime.dispose);
+    final switching = runtime.switchEngine(next);
+    final assertion = expectLater(switching, throwsStateError);
+    next.ready.completeError(StateError('initialization failed'));
+    await assertion;
+    expect(first.disposals, 0);
+    expect(next.renderer.attaches, 0);
+  });
   testWidgets('FMButton forwards tap and release to runtime', (tester) async {
     final renderer = TestRenderer();
     final runtime = FMComponentRuntime(kind: FMComponentKind.button,
