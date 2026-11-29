@@ -42,7 +42,7 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   test('glass shader renders stable pixels and responds to state', () async {
-    final engine = FMGlassEngine();
+    final engine = FMGlassEngine(shaderAsset: 'shaders/component_glass.frag');
     addTearDown(engine.dispose);
     await engine.initialize();
     final renderer = engine.createRenderer(FMComponentKind.button);
@@ -76,6 +76,7 @@ void main() {
   test('responsive glass renders within logical geometry', () async {
     const size = ui.Size(200, 400);
     final engine = FMGlassEngine(
+      shaderAsset: 'shaders/component_glass.frag',
       geometry: FMGlassGeometry.fromLayout(size, const ui.Size(120, 60), 20),
     );
     addTearDown(engine.dispose);
