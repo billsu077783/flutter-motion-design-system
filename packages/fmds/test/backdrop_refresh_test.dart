@@ -1,6 +1,6 @@
 import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:fmds_render_lab/fmds/backdrop_refresh.dart';
+import 'package:fmds/fmds.dart';
 
 void main() {
   testWidgets('coalesces invalidations and never overlaps captures', (tester) async {

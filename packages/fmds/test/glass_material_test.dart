@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter/widgets.dart';
-import 'package:fmds_render_lab/fmds/glass_engine.dart';
+import 'package:fmds/fmds.dart';
 
 void main() {
   test('typed overrides are validated and immutable', () {

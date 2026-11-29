@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter/widgets.dart';
-import 'package:fmds_render_lab/fmds/engine.dart';
+import 'package:fmds/fmds.dart';
 
 class FakeEngine implements FMEngine {
   @override

@@ -1,8 +1,6 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:fmds_render_lab/fmds/engine.dart';
-import 'package:fmds_render_lab/fmds/runtime.dart';
-import 'package:fmds_render_lab/fmds/fm_button.dart';
+import 'package:fmds/fmds.dart';
 
 class TestRenderer implements FMComponentRenderer {
   TestRenderer({this.fail = false});

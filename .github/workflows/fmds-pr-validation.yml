@@ -20,6 +20,13 @@ jobs:
           channel: stable
           flutter-version: '3.38.5'
       - run: flutter --version
+      - name: Validate independent FMDS package
+        working-directory: packages/fmds
+        run: |
+          flutter pub get
+          dart format lib test
+          flutter analyze
+          flutter test
       - run: flutter pub get
       - run: dart format lib test
       - run: flutter analyze

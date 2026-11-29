@@ -1,6 +1,6 @@
 import 'dart:ui' as ui;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:fmds_render_lab/fmds/scene_texture.dart';
+import 'package:fmds/fmds.dart';
 
 Future<ui.Image> image() async {
   final recorder = ui.PictureRecorder();

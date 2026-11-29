@@ -18,7 +18,7 @@ void main(List<String> args) {
     }
     output = output.replaceFirst(entry.key, entry.value);
   }
-  final target = File('shaders/component_glass.frag');
+  final target = File('../../packages/fmds/shaders/component_glass.frag');
   if (args.contains('--check')) {
     if (target.readAsStringSync() != output) {
       stderr.writeln('Generated component shader is stale.');

@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:fmds_render_lab/fmds/glass_engine.dart';
+import 'package:fmds/fmds.dart';
 
 void main() {
   test('disabled optics attenuate reflection without mutating normal optics', () {

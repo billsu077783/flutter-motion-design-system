@@ -31,7 +31,7 @@ class FMGlassEngine implements FMEngine {
   }
   Future<void> _loadProgram() async {
     try {
-      final program = await ui.FragmentProgram.fromAsset('shaders/component_glass.frag');
+      final program = await ui.FragmentProgram.fromAsset('packages/fmds/shaders/component_glass.frag');
       if (_disposed) throw StateError('Glass engine disposed');
       _program = program;
     } finally {

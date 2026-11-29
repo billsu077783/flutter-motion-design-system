@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:fmds_render_lab/fmds/spring.dart';
+import 'package:fmds/fmds.dart';
 
 void main() {
   test('spring defaults preserve glass baseline', () {
