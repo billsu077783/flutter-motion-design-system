@@ -8,7 +8,60 @@ class MultiEngine extends TestEngine {
   FMComponentRenderer createRenderer(FMComponentKind kind) => TestRenderer();
 }
 
+class RecordingEngine extends MultiEngine {
+  RecordingEngine({this.failAt});
+  final int? failAt;
+  final created = <TestRenderer>[];
+  @override
+  FMComponentRenderer createRenderer(FMComponentKind kind) {
+    final renderer = TestRenderer(fail: created.length == failAt);
+    created.add(renderer);
+    return renderer;
+  }
+}
+
 void main() {
+  testWidgets('domain switch publishes all members before notification', (tester) async {
+    final old = RecordingEngine(), target = RecordingEngine();
+    final a = FMComponentRuntime(kind: FMComponentKind.button, engine: old);
+    final b = FMComponentRuntime(kind: FMComponentKind.button, engine: old);
+    addTearDown(a.dispose);
+    addTearDown(b.dispose);
+    final graph = FMEngineDomainGraph()..register('ab', [a, b]);
+    var notifications = 0;
+    a.addListener(() {
+      expect(b.engine, same(target));
+      notifications++;
+    });
+    final switching = graph.switchDomain(a, target);
+    b.update(const FMComponentState(selected: true), const FMParameters());
+    await tester.pump();
+    await tester.pump();
+    expect(await switching, isTrue);
+    expect(a.engine, same(target));
+    expect(b.engine, same(target));
+    expect(target.created.where((r) => r.state?.selected == true).length, 1);
+    expect(old.created.every((r) => r.disposals == 1), isTrue);
+    expect(notifications, 1);
+  });
+
+  testWidgets('failed member preparation rolls back whole domain', (tester) async {
+    final old = RecordingEngine(), target = RecordingEngine(failAt: 1);
+    final a = FMComponentRuntime(kind: FMComponentKind.button, engine: old);
+    final b = FMComponentRuntime(kind: FMComponentKind.button, engine: old);
+    addTearDown(a.dispose);
+    addTearDown(b.dispose);
+    final graph = FMEngineDomainGraph()..register('ab', [a, b]);
+    final assertion = expectLater(graph.switchDomain(a, target), throwsStateError);
+    await tester.pump();
+    await tester.pump();
+    await assertion;
+    expect(a.engine, same(old));
+    expect(b.engine, same(old));
+    expect(old.created.every((r) => r.disposals == 0), isTrue);
+    expect(target.created.every((r) => r.disposals == 1), isTrue);
+  });
+
   test('strong relations are transitive and split after removal', () {
     final engine = MultiEngine();
     FMComponentRuntime make() {
