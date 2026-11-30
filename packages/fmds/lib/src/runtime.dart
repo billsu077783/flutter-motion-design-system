@@ -3,6 +3,20 @@ import 'package:flutter/scheduler.dart';
 import 'engine.dart';
 part 'engine_domain.dart';
 
+void _reportRuntimeCleanup(VoidCallback action) {
+  try {
+    action();
+  } catch (error, stack) {
+    FlutterError.reportError(FlutterErrorDetails(exception: error, stack: stack,
+        library: 'FMDS renderer lifecycle'));
+  }
+}
+
+void _releaseRenderer(FMComponentRenderer renderer, {bool attached = true}) {
+  if (attached) _reportRuntimeCleanup(renderer.detach);
+  _reportRuntimeCleanup(renderer.dispose);
+}
+
 /// Owns one component renderer, not the shared engine.
 class FMComponentRuntime extends ChangeNotifier {
   FMComponentRuntime({required this.kind, required FMEngine engine,
@@ -85,11 +99,7 @@ class FMComponentRuntime extends ChangeNotifier {
       renderer.update(_state, _parameters);
       return renderer;
     } catch (_) {
-      try {
-        if (attached) renderer.detach();
-      } finally {
-        renderer.dispose();
-      }
+      _releaseRenderer(renderer, attached: attached);
       rethrow;
     }
   }
@@ -121,9 +131,9 @@ class FMComponentRuntime extends ChangeNotifier {
   void replaceEngine(FMEngine engine) {
     _checkAlive();
     _checkIndependentSwitch(engine);
+    final generation = ++_switchGeneration;
     if (identical(engine, _engine)) return;
-    _switchGeneration++;
-    _commitEngine(engine);
+    _commitEngine(engine, generation);
   }
 
   /// Initializes the target while the current renderer remains active.
@@ -132,8 +142,8 @@ class FMComponentRuntime extends ChangeNotifier {
   Future<bool> switchEngine(FMEngine engine) async {
     _checkAlive();
     _checkIndependentSwitch(engine);
-    if (identical(engine, _engine)) return true;
     final generation = ++_switchGeneration;
+    if (identical(engine, _engine)) return true;
     if (!engine.manifest.components.contains(kind)) {
       throw StateError('Unsupported component: $kind');
     }
@@ -141,28 +151,25 @@ class FMComponentRuntime extends ChangeNotifier {
     if (_disposed || generation != _switchGeneration) return false;
     await SchedulerBinding.instance.endOfFrame;
     if (_disposed || generation != _switchGeneration) return false;
-    _commitEngine(engine);
-    return true;
+    return _commitEngine(engine, generation);
   }
 
   // Domain publication is complete before the runtime emits its notification.
   void _notifyDomainCommit() => notifyListeners();
 
-  void _commitEngine(FMEngine engine) {
+  bool _commitEngine(FMEngine engine, int generation) {
     final next = _prepare(engine);
+    if (_disposed || generation != _switchGeneration || _domainGraph != null) {
+      _releaseRenderer(next);
+      return false;
+    }
     final previous = _renderer;
     _renderer = next;
     _engine = engine;
-    _syncTicker();
-    try {
-      previous.detach();
-    } finally {
-      try {
-        previous.dispose();
-      } finally {
-        notifyListeners();
-      }
-    }
+    _reportRuntimeCleanup(_syncTicker);
+    _releaseRenderer(previous);
+    if (!_disposed) notifyListeners();
+    return true;
   }
 
   Size measure(BoxConstraints constraints, Size contentSize) {
@@ -188,13 +195,9 @@ class FMComponentRuntime extends ChangeNotifier {
     _ticker?.dispose();
     _ticker = null;
     try {
-      _renderer.detach();
+      _releaseRenderer(_renderer);
     } finally {
-      try {
-        _renderer.dispose();
-      } finally {
-        super.dispose();
-      }
+      super.dispose();
     }
   }
 }

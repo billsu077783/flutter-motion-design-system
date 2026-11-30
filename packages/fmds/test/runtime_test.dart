@@ -55,6 +55,37 @@ class AnimatedTestRenderer extends TestRenderer implements FMAnimatedRenderer {
 }
 
 void main() {
+  testWidgets('requesting current engine cancels pending replacement', (tester) async {
+    final old = TestEngine(TestRenderer());
+    final target = DeferredTestEngine(TestRenderer());
+    final runtime = FMComponentRuntime(kind: FMComponentKind.button, engine: old);
+    addTearDown(runtime.dispose);
+    final pending = runtime.switchEngine(target);
+    expect(await runtime.switchEngine(old), isTrue);
+    target.ready.complete();
+    await tester.pump();
+    expect(await pending, isFalse);
+    expect(runtime.engine, same(old));
+    expect(target.renderer.attaches, 0);
+  });
+
+  testWidgets('disposal during renderer configuration releases prepared renderer', (tester) async {
+    final old = TestEngine(TestRenderer());
+    final target = TestEngine(TestRenderer());
+    late FMComponentRuntime runtime;
+    runtime = FMComponentRuntime(kind: FMComponentKind.button, engine: old,
+      configureRenderer: (renderer) {
+        if (identical(renderer, target.renderer)) runtime.dispose();
+      });
+    addTearDown(runtime.dispose);
+    final pending = runtime.switchEngine(target);
+    await tester.pump();
+    await tester.pump();
+    expect(await pending, isFalse);
+    expect(old.renderer.disposals, 1);
+    expect(target.renderer.disposals, 1);
+  });
+
   testWidgets('async switch retains active renderer and transfers latest state', (tester) async {
     final first = TestRenderer();
     final next = DeferredTestEngine(TestRenderer());

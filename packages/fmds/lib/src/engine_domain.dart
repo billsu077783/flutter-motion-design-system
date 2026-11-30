@@ -247,8 +247,7 @@ class FMEngineDomainGraph {
   }
 
   void _release(FMComponentRenderer renderer) {
-    _reporting(renderer.detach);
-    _reporting(renderer.dispose);
+    _releaseRenderer(renderer);
   }
 
 
