@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/widgets.dart';
 
 enum FMComponentKind { button, toggle, card, dialog, navigation }
@@ -41,6 +42,31 @@ abstract interface class FMEngine {
   Future<void> initialize();
   FMComponentRenderer createRenderer(FMComponentKind kind);
   void dispose();
+}
+
+/// Shares only in-flight initialization, without taking ownership of engines.
+/// Failed initialization can be retried; engines must remain idempotent.
+class FMEngineInitialization {
+  static final Map<FMEngine, Future<void>> _pending = Map.identity();
+
+  static Future<void> ensure(FMEngine engine) {
+    final existing = _pending[engine];
+    if (existing != null) return existing;
+    final completer = Completer<void>();
+    _pending[engine] = completer.future;
+    Future<void> run() async {
+      try {
+        await engine.initialize();
+        completer.complete();
+      } catch (error, stack) {
+        completer.completeError(error, stack);
+      } finally {
+        _pending.remove(engine);
+      }
+    }
+    unawaited(run());
+    return completer.future;
+  }
 }
 
 abstract interface class FMComponentRenderer {

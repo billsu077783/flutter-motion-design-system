@@ -42,6 +42,38 @@ class DeferredDomainEngine extends MultiEngine {
 }
 
 void main() {
+  test('selection ownership rejects duplicate claims and conflicting merges', () {
+    final engine = MultiEngine();
+    final graph = FMEngineDomainGraph()
+      ..declareEndpoint('a', FMComponentKind.button, engine)
+      ..declareEndpoint('b', FMComponentKind.button, engine)
+      ..declareEndpoint('c', FMComponentKind.button, engine)
+      ..registerEndpoints('ab', ['a', 'b']);
+    final first = Object(), second = Object();
+    graph.claimSelection('a', first);
+    expect(() => graph.claimSelection('b', second), throwsStateError);
+    graph.claimSelection('c', second);
+    expect(() => graph.registerEndpoints('bc', ['b', 'c']), throwsStateError);
+    graph.releaseSelection('a', second);
+    expect(() => graph.claimSelection('b', second), throwsStateError);
+    graph.releaseSelection('a', first);
+    graph.registerEndpoints('bc', ['b', 'c']);
+    expect(graph.endpointDomain('a'), unorderedEquals(['a', 'b', 'c']));
+  });
+
+  test('concurrent initialization shares one future and permits retry', () async {
+    final engine = DeferredDomainEngine();
+    final first = FMEngineInitialization.ensure(engine);
+    final second = FMEngineInitialization.ensure(engine);
+    expect(identical(first, second), isTrue);
+    final assertion = expectLater(first, throwsStateError);
+    engine.ready.completeError(StateError('failed'));
+    await assertion;
+    final retry = FMEngineInitialization.ensure(engine);
+    expect(identical(first, retry), isFalse);
+    await expectLater(retry, throwsStateError);
+  });
+
   testWidgets('unrelated topology does not cancel pending domain switch', (tester) async {
     final old = MultiEngine(), target = DeferredDomainEngine();
     final graph = FMEngineDomainGraph()

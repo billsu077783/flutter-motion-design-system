@@ -137,7 +137,7 @@ class FMComponentRuntime extends ChangeNotifier {
     if (!engine.manifest.components.contains(kind)) {
       throw StateError('Unsupported component: $kind');
     }
-    await engine.initialize();
+    await FMEngineInitialization.ensure(engine);
     if (_disposed || generation != _switchGeneration) return false;
     await SchedulerBinding.instance.endOfFrame;
     if (_disposed || generation != _switchGeneration) return false;

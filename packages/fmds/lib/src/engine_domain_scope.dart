@@ -34,6 +34,14 @@ class FMEngineDomainScope extends StatefulWidget {
 
 class _FMEngineDomainScopeState extends State<FMEngineDomainScope> {
   int _generation = 0;
+  FMEngineDomainGraph? _claimedGraph;
+  String? _claimedAnchor;
+
+  void _release() {
+    _claimedGraph?.releaseSelection(_claimedAnchor!, this);
+    _claimedGraph = null;
+    _claimedAnchor = null;
+  }
 
   @override
   void didChangeDependencies() {
@@ -44,16 +52,22 @@ class _FMEngineDomainScopeState extends State<FMEngineDomainScope> {
   @override
   void didUpdateWidget(covariant FMEngineDomainScope oldWidget) {
     super.didUpdateWidget(oldWidget);
-    oldWidget.graph.cancelEndpointSwitch(oldWidget.anchor);
+    if (!identical(oldWidget.graph, widget.graph) || oldWidget.anchor != widget.anchor) {
+      _release();
+    }
     _schedule();
   }
 
   void _schedule() {
     final generation = ++_generation;
+    _claimedGraph?.cancelEndpointSwitch(_claimedAnchor!);
     final scope = context.dependOnInheritedWidgetOfExactType<FMEngineScope>()?.engineId;
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       if (!mounted || generation != _generation) return;
       try {
+        widget.graph.claimSelection(widget.anchor, this);
+        _claimedGraph = widget.graph;
+        _claimedAnchor = widget.anchor;
         final target = widget.graph.resolveEndpointEngine(widget.anchor,
           widget.registry, domainExplicit: widget.engineId,
           memberExplicit: widget.memberExplicit, domainScope: scope,
@@ -68,7 +82,7 @@ class _FMEngineDomainScopeState extends State<FMEngineDomainScope> {
   @override
   void dispose() {
     _generation++;
-    widget.graph.cancelEndpointSwitch(widget.anchor);
+    _release();
     super.dispose();
   }
 

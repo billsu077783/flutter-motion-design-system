@@ -6,6 +6,22 @@ class FMEngineDomainGraph {
   final Map<String, Set<FMComponentRuntime>> _relations = {};
   final Map<FMComponentRuntime, Object> _requests = Map.identity();
   final Map<String, Object> _endpointRequests = {};
+  final Map<String, Object> _owners = {};
+
+  void claimSelection(String anchor, Object owner) {
+    final ids = endpointDomain(anchor);
+    if (ids.any((id) => _owners[id] != null && !identical(_owners[id], owner))) {
+      throw StateError('Domain already has a selection owner');
+    }
+    _owners[anchor] = owner;
+  }
+
+  void releaseSelection(String anchor, Object owner) {
+    if (!identical(_owners[anchor], owner)) return;
+    cancelEndpointSwitch(anchor);
+    _owners.remove(anchor);
+  }
+
   final Map<String, FMComponentKind> _kinds = {};
   final Map<String, FMEngine> _engines = {};
   final Map<String, FMComponentRuntime> _mounted = {};
@@ -49,6 +65,14 @@ class FMEngineDomainGraph {
     for (final id in ids) {
       if (!identical(engineOfEndpoint(id), engine)) throw StateError('Conflicting endpoint engines');
     }
+    final owners = Set<Object>.identity();
+    for (final id in ids) {
+      for (final member in endpointDomain(id)) {
+        final owner = _owners[member];
+        if (owner != null) owners.add(owner);
+      }
+    }
+    if (owners.length > 1) throw StateError('Cannot merge domains with distinct selection owners');
     for (final id in ids) {
       cancelEndpointSwitch(id);
     }
@@ -78,7 +102,7 @@ class FMEngineDomainGraph {
   }
 
   void removeEndpoint(String id) {
-    if (_mounted.containsKey(id) || _stableRelations.values.any((edge) => edge.contains(id))) {
+    if (_owners.containsKey(id) || _mounted.containsKey(id) || _stableRelations.values.any((edge) => edge.contains(id))) {
       throw StateError('Endpoint still in use: $id');
     }
     cancelEndpointSwitch(id);
@@ -166,7 +190,7 @@ class FMEngineDomainGraph {
     try {
       if (members.every((member) => identical(member.engine, target)) &&
           endpointIds.every((id) => identical(_engines[id], target))) return true;
-      await target.initialize();
+      await FMEngineInitialization.ensure(target);
       if (!valid()) return false;
       await SchedulerBinding.instance.endOfFrame;
       if (!valid()) return false;
