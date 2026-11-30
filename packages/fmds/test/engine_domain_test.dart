@@ -42,6 +42,47 @@ class DeferredDomainEngine extends MultiEngine {
 }
 
 void main() {
+  testWidgets('stable endpoint disposal invalidates pending domain switch', (tester) async {
+    final old = MultiEngine(), target = DeferredDomainEngine();
+    final graph = FMEngineDomainGraph()
+      ..declareEndpoint('a', FMComponentKind.button, old)
+      ..declareEndpoint('b', FMComponentKind.button, old)
+      ..registerEndpoints('ab', ['a', 'b']);
+    final a = FMComponentRuntime(kind: FMComponentKind.button, engine: old);
+    final b = FMComponentRuntime(kind: FMComponentKind.button, engine: old);
+    addTearDown(a.dispose);
+    addTearDown(b.dispose);
+    graph.mountEndpoint('a', a);
+    graph.mountEndpoint('b', b);
+    final pending = graph.switchEndpointDomain('a', target);
+    b.dispose();
+    target.ready.complete();
+    await tester.pump();
+    expect(await pending, isFalse);
+    expect(a.engine, same(old));
+    expect(graph.engineOfEndpoint('b'), same(old));
+    final replacement = FMComponentRuntime(kind: FMComponentKind.button, engine: old);
+    addTearDown(replacement.dispose);
+    graph.mountEndpoint('b', replacement);
+    expect(graph.domainOf(a), unorderedEquals([a, replacement]));
+  });
+
+  test('stable hyperedges support cycles and preserve engines after split', () {
+    final engine = MultiEngine();
+    final graph = FMEngineDomainGraph();
+    for (final id in ['a', 'b', 'c', 'd']) {
+      graph.declareEndpoint(id, FMComponentKind.button, engine);
+    }
+    graph.registerEndpoints('abc', ['a', 'b', 'c']);
+    graph.registerEndpoints('ca', ['c', 'a']);
+    graph.registerEndpoints('cd', ['c', 'd']);
+    expect(graph.endpointDomain('a'), unorderedEquals(['a', 'b', 'c', 'd']));
+    graph.unregister('cd');
+    expect(graph.endpointDomain('a'), unorderedEquals(['a', 'b', 'c']));
+    expect(graph.endpointDomain('d'), unorderedEquals(['d']));
+    expect(graph.engineOfEndpoint('d'), same(engine));
+  });
+
   test('selection ownership rejects duplicate claims and conflicting merges', () {
     final engine = MultiEngine();
     final graph = FMEngineDomainGraph()
