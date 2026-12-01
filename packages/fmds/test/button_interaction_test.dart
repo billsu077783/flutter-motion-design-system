@@ -1,4 +1,4 @@
-import 'package:flutter/widgets.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fmds/fmds.dart';
@@ -10,8 +10,8 @@ void main() {
     final second = TestRenderer();
     final runtime = FMComponentRuntime(kind: FMComponentKind.button, engine: TestEngine(first));
     var taps = 0;
-    Widget host(bool enabled) => Directionality(textDirection: TextDirection.ltr,
-      child: Center(child: FMButton(runtime: runtime,
+    Widget host(bool enabled) => MaterialApp(
+      home: Center(child: FMButton(runtime: runtime,
         onPressed: enabled ? () { taps++; } : null,
         child: const SizedBox(width: 100, height: 50))));
     await tester.pumpWidget(host(true));
@@ -27,8 +27,9 @@ void main() {
     await tester.pump();
     expect(taps, 1);
     await tester.pumpWidget(host(true));
+    await tester.pumpAndSettle();
     await tester.sendKeyEvent(LogicalKeyboardKey.tab);
-    await tester.pump();
+    await tester.pumpAndSettle();
     expect(second.state?.focused, isTrue);
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
     await tester.pump();
