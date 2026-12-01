@@ -102,16 +102,16 @@ class _FMRuntimePreviewState extends State<FMRuntimePreview> {
     failure.dispose();
     super.dispose();
   }
-  Widget probe(int i, String label) => AnimatedBuilder(
-    animation: runtimes[i], builder: (context, child) => Column(
+  Widget probe(int i, String label) => Column(
       crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         SizedBox(height: 56, child: FMButton(runtime: runtimes[i],
           onPressed: i == 2 && !enabled ? null : () => setState(() => counts[i]++),
           child: Center(child: Text('$label / ${counts[i]}')))),
         const SizedBox(height: 6),
-        Text(runtimes[i].engine.manifest.id, textAlign: TextAlign.center,
-          style: const TextStyle(color: Color(0xff91a2b6), fontSize: 12)),
-      ]));
+        AnimatedBuilder(animation: runtimes[i], builder: (context, child) =>
+          Text(runtimes[i].engine.manifest.id, textAlign: TextAlign.center,
+            style: const TextStyle(color: Color(0xff91a2b6), fontSize: 12))),
+      ]);
   Widget pair(Widget left, Widget right) => Row(children: [
     Expanded(child: left), const SizedBox(width: 12), Expanded(child: right)]);
   Widget panel(String title, String detail, List<Widget> children) => Container(
