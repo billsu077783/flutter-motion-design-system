@@ -149,6 +149,15 @@ class FMDSIndex extends StatelessWidget {
   void open(BuildContext context)=>Navigator.of(context).push(MaterialPageRoute<void>(builder:(_)=>const RenderLab()));
   Widget tag(String value,{bool live=false})=>Container(padding:const EdgeInsets.symmetric(horizontal:8,vertical:5),decoration:BoxDecoration(border:Border.all(color:live?accent:line),borderRadius:BorderRadius.circular(4)),child:Text(value,style:TextStyle(fontSize:10,letterSpacing:1,color:live?accent:muted)));
   Widget section(String number,String title,String detail)=>Padding(padding:const EdgeInsets.only(top:28,bottom:12),child:Row(children:[Text(number,style:const TextStyle(color:accent,fontSize:12)),const SizedBox(width:10),Expanded(child:Text(title,style:const TextStyle(color:ink,fontSize:18,fontWeight:FontWeight.w600))),Text(detail,style:const TextStyle(color:muted,fontSize:11))]));
+  Widget catalogTile(BuildContext context,String name,String detail,String status,Widget Function()? page) =>
+    Padding(padding:const EdgeInsets.only(bottom:8),child:Semantics(button:page!=null,enabled:page!=null,
+      child:InkWell(key:ValueKey('catalog-$name'),onTap:page==null?null:()=>Navigator.of(context).push(MaterialPageRoute<void>(builder:(_)=>page())),
+        borderRadius:BorderRadius.circular(8),child:Container(padding:const EdgeInsets.all(12),
+          decoration:BoxDecoration(color:const Color(0xff101b26),border:Border.all(color:line),borderRadius:BorderRadius.circular(8)),
+          child:Row(children:[Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+            Text(name,style:const TextStyle(color:ink,fontSize:15,fontWeight:FontWeight.w600)),
+            const SizedBox(height:5),Text(detail,style:const TextStyle(color:muted,fontSize:11)),
+          ])),const SizedBox(width:8),tag(status,live:page!=null),if(page!=null)const Padding(padding:EdgeInsets.only(left:8),child:Text('>',style:TextStyle(color:accent)))])))));
   @override Widget build(BuildContext context)=>Scaffold(backgroundColor:const Color(0xff0b1119),body:SafeArea(child:Center(child:ConstrainedBox(constraints:const BoxConstraints(maxWidth:1120),child:ListView(padding:const EdgeInsets.fromLTRB(20,16,20,32),children:[
     Row(children:[const Text('FMDS',style:TextStyle(color:ink,fontSize:22,fontWeight:FontWeight.w800,letterSpacing:2)),const SizedBox(width:10),tag('v$fmdsVersion'),const Spacer(),tag('FLUTTER')]),
     const SizedBox(height:8),
@@ -168,11 +177,19 @@ class FMDSIndex extends StatelessWidget {
       const SizedBox(height:7),tag(i==0?'BASELINE 1.0':'PLANNED',live:i==0),
       const SizedBox(height:8),Text(i==0?'Open lab  >':'Not implemented',style:const TextStyle(color:muted,fontSize:11))
     ])))))]);}),
-    section('03','Runtime validation','M1-05'),
-    OutlinedButton(onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const FMRuntimePreview())), child: const Text('Engine Runtime Lab  >')),
-    section('02','Component index','02 / 07 PREVIEWS'),
-    for(final entry in const {'Surface':'Optical surface / Morph','Button':'Interaction / Press','IconButton':'Compact action','Switch':'Binary state','Slider':'Continuous value','SelectionDialog':'Overlay / Morph','Navigation':'Route transitions'}.entries)
-      Padding(padding:const EdgeInsets.only(bottom:6),child:Semantics(button:(entry.key=='Surface'||entry.key=='Button'),enabled:(entry.key=='Surface'||entry.key=='Button'),child:InkWell(onTap:entry.key=='Button'?()=>Navigator.of(context).push(MaterialPageRoute<void>(builder:(_)=>const FMButtonPreview())):entry.key=='Surface'?()=>open(context):null,child:Container(padding:const EdgeInsets.symmetric(horizontal:12,vertical:14),decoration:const BoxDecoration(border:Border(bottom:BorderSide(color:line))),child:Row(children:[Container(width:34,height:34,decoration:BoxDecoration(border:Border.all(color:line),borderRadius:BorderRadius.circular(5)),alignment:Alignment.center,child:Text(entry.key.substring(0,1),style:const TextStyle(color:accent,fontSize:16))),const SizedBox(width:12),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(entry.key,style:const TextStyle(color:ink,fontSize:15,fontWeight:FontWeight.w600)),const SizedBox(height:4),Text(entry.value,style:const TextStyle(color:muted,fontSize:11))])),tag((entry.key=='Surface'||entry.key=='Button')?'PREVIEW >':'PLANNED',live:(entry.key=='Surface'||entry.key=='Button'))]))))),
+    section('02','Component library','01 LIVE COMPONENT'),
+    catalogTile(context, 'Button', 'Interaction / press / focus / disabled', 'LIVE', () => const FMButtonPreview()),
+    const SizedBox(height:16),
+    const Text('PLANNED / INPUT & SELECTION', style: TextStyle(color:muted,fontSize:11,letterSpacing:1)),
+    for(final entry in const {'IconButton':'Compact action','Switch':'Binary state','Slider':'Continuous value','Input':'Text entry'}.entries)
+      catalogTile(context,entry.key,entry.value,'PLANNED',null),
+    const SizedBox(height:16),
+    const Text('PLANNED / OVERLAY & NAVIGATION', style: TextStyle(color:muted,fontSize:11,letterSpacing:1)),
+    catalogTile(context,'SelectionDialog','Overlay / selection','PLANNED',null),
+    catalogTile(context,'Navigation','Route transitions','PLANNED',null),
+    section('03','Validation labs','ENGINEERING'),
+    catalogTile(context,'Engine Runtime Lab','Scope / switching / atomic domain / rollback','VERIFIED',() => const FMRuntimePreview()),
+    catalogTile(context,'Optical Surface','Glass reference / spring deformation','BASELINE',() => const RenderLab()),
     const SizedBox(height:24),const Text('FMDS / ENGINEERING PREVIEW',style:TextStyle(color:muted,fontSize:10,letterSpacing:1.5)),
     const SizedBox(height:6),const Text('Glass baseline: v0.4.11 · Platform validation pending',style:TextStyle(color:muted,fontSize:11)),
   ])))));
