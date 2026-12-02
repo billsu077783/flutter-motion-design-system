@@ -21,7 +21,16 @@ class _FMButtonPreviewState extends State<FMButtonPreview> with TickerProviderSt
   bool autoBackdrop = false;
   Size? lastViewport;
   double widthFactor = 1, heightFactor = 1;
-  FMGlassGeometry get geometry => FMGlassGeometry(halfSize: Size(124 * widthFactor, 33 * heightFactor), radius: 28.8);
+  double radiusFactor = 1;
+  FMGlassGeometry get geometry => FMGlassGeometry.fromLayout(
+    FMGlassGeometry.referenceSize, Size(248 * widthFactor, 66 * heightFactor),
+    28.8 * radiusFactor);
+  void changeRadius(double radius) {
+    setState(() => radiusFactor = radius);
+    runtime?.configure((renderer) {
+      if (renderer is FMGlassRenderer) renderer.geometry = geometry;
+    });
+  }
   void changeGeometry(double width, double height) {
     setState(() { widthFactor = width; heightFactor = height; });
     runtime?.configure((renderer) { if (renderer is FMGlassRenderer) renderer.geometry = geometry; });
@@ -274,6 +283,10 @@ class _FMButtonPreviewState extends State<FMButtonPreview> with TickerProviderSt
             const SizedBox(height: 8),
             FMPreviewSlider(label: 'Width scale', value: widthFactor, min: .4, max: 1.2, onChanged: (value) => changeGeometry(value, heightFactor)),
             FMPreviewSlider(label: 'Height scale', value: heightFactor, min: .5, max: 2, onChanged: (value) => changeGeometry(widthFactor, value)),
+            FMPreviewSlider(label: 'Corner radius scale', value: radiusFactor, min: 0, max: 2, onChanged: changeRadius),
+            const SizedBox(height: 8),
+            Text('REFERENCE / ${geometry.layoutBounds(FMGlassGeometry.referenceSize).width.toStringAsFixed(0)} × ${geometry.layoutBounds(FMGlassGeometry.referenceSize).height.toStringAsFixed(0)} · R ${geometry.layoutRadius(FMGlassGeometry.referenceSize).toStringAsFixed(1)}',
+              style: const TextStyle(color: FMPreviewStyle.muted, fontSize: 11)),
             const SizedBox(height: 12), Text('ACTIVATIONS / $taps', style: const TextStyle(color: Color(0xff91a2b6), fontSize: 11)),
           ])),
         const SizedBox(height: 20),
