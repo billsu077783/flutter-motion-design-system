@@ -86,6 +86,23 @@ class FMGlassGeometry {
       opticalViewport: Size(viewport.width * scale, viewport.height * scale),
     );
   }
+  /// Resolves the centered material bounds in a viewport of the same aspect ratio.
+  Rect layoutBounds(Size viewport) {
+    if (viewport.isEmpty || !viewport.isFinite) {
+      throw ArgumentError('Invalid glass viewport');
+    }
+    final insets = interactionInsets(viewport);
+    return Rect.fromLTRB(insets.left, insets.top,
+      viewport.width - insets.right, viewport.height - insets.bottom);
+  }
+
+  /// Converts the optical radius back into logical pixels.
+  double layoutRadius(Size viewport) {
+    final bounds = layoutBounds(viewport);
+    return math.min(radius * viewport.width / opticalViewport.width,
+      bounds.shortestSide / 2);
+  }
+
   static const referenceSize = Size(320, 200);
   EdgeInsets interactionInsets(Size viewport) => EdgeInsets.symmetric(
     horizontal: viewport.width * (0.5 - halfSize.width / opticalViewport.width).clamp(0.0, 0.5).toDouble(),
