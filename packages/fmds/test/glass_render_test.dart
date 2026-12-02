@@ -1,0 +1,97 @@
+import 'dart:typed_data';
+import 'dart:ui' as ui;
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:fmds/fmds.dart';
+
+Future<ui.Image> _scene() async {
+  final recorder = ui.PictureRecorder();
+  final canvas = ui.Canvas(recorder);
+  canvas.drawColor(const ui.Color(0xff254568), ui.BlendMode.src);
+  canvas.drawRect(const ui.Rect.fromLTWH(0, 0, 160, 200),
+      ui.Paint()..color = const ui.Color(0xffc69c68));
+  final picture = recorder.endRecording();
+  try {
+    return await picture.toImage(320, 200);
+  } finally {
+    picture.dispose();
+  }
+}
+
+Future<Uint8List> _render(FMGlassRenderer renderer, ui.Size size) async {
+  final recorder = ui.PictureRecorder();
+  renderer.paint(ui.Canvas(recorder), size);
+  final picture = recorder.endRecording();
+  try {
+    final image = await picture.toImage(size.width.toInt(), size.height.toInt());
+    try {
+      final data = (await image.toByteData(format: ui.ImageByteFormat.rawRgba))!;
+      return Uint8List.fromList(data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes));
+    } finally {
+      image.dispose();
+    }
+  } finally {
+    picture.dispose();
+  }
+}
+
+int _alpha(Uint8List pixels, ui.Size size, int x, int y) =>
+    pixels[(y * size.width.toInt() + x) * 4 + 3];
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  test('glass shader renders stable pixels and responds to state', () async {
+    final engine = FMGlassEngine(shaderAsset: 'shaders/component_glass.frag');
+    addTearDown(engine.dispose);
+    await engine.initialize();
+    final renderer = engine.createRenderer(FMComponentKind.button);
+    addTearDown(renderer.dispose);
+    renderer.attach();
+    final scene = await _scene();
+    addTearDown(scene.dispose);
+    renderer.setScene(scene, scene, scene);
+    const size = ui.Size(320, 200);
+    const parameters = FMParameters(reducedMotion: true);
+    renderer.update(const FMComponentState(), parameters);
+    final normal = await _render(renderer, size);
+    expect(_alpha(normal, size, 160, 100), 255);
+    expect(_alpha(normal, size, 0, 0), lessThan(8));
+    expect(await _render(renderer, size), orderedEquals(normal));
+
+    renderer.update(const FMComponentState(enabled: false), parameters);
+    final disabled = await _render(renderer, size);
+    expect(disabled, isNot(orderedEquals(normal)));
+    expect(_alpha(disabled, size, 160, 100), 255);
+
+    renderer.update(const FMComponentState(pressed: true), parameters);
+    final pressed = await _render(renderer, size);
+    expect(_alpha(pressed, size, 45, 100),
+        lessThan(_alpha(normal, size, 45, 100)));
+
+    renderer.update(const FMComponentState(), parameters);
+    expect(await _render(renderer, size), orderedEquals(normal));
+  });
+
+  test('responsive glass renders within logical geometry', () async {
+    const size = ui.Size(200, 400);
+    final engine = FMGlassEngine(
+      shaderAsset: 'shaders/component_glass.frag',
+      geometry: FMGlassGeometry.fromLayout(size, const ui.Size(120, 60), 20),
+    );
+    addTearDown(engine.dispose);
+    await engine.initialize();
+    final renderer = engine.createRenderer(FMComponentKind.button);
+    addTearDown(renderer.dispose);
+    renderer.attach();
+    final scene = await _scene();
+    addTearDown(scene.dispose);
+    renderer.setScene(scene, scene, scene);
+    renderer.update(const FMComponentState(), const FMParameters());
+    final pixels = await _render(renderer, size);
+    expect(_alpha(pixels, size, 100, 200), 255);
+    expect(_alpha(pixels, size, 100, 175), 255);
+    expect(_alpha(pixels, size, 100, 140), lessThan(8));
+    expect(_alpha(pixels, size, 30, 200), lessThan(32));
+  });
+}

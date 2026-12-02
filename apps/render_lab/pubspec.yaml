@@ -1,11 +1,13 @@
 name: fmds_render_lab
 publish_to: none
-version: 0.1.4+12
+version: 0.2.0+34
 environment:
   sdk: '>=3.6.0 <4.0.0'
 dependencies:
   flutter:
     sdk: flutter
+  fmds:
+    path: ../../packages/fmds
   web: ^1.1.0
 dev_dependencies:
   flutter_test:

@@ -1,0 +1,14 @@
+name: fmds
+description: Flutter Motion Design System core components and rendering engines.
+version: 0.2.0
+environment:
+  sdk: '>=3.6.0 <4.0.0'
+dependencies:
+  flutter:
+    sdk: flutter
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+flutter:
+  shaders:
+    - shaders/component_glass.frag

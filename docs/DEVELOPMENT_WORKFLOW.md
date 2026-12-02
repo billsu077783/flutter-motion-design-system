@@ -10,9 +10,17 @@
 - Review workflow YAML, shell commands and deployment paths when changing infrastructure.
 - Preserve the accepted Glass Engine 1.0 baseline unless explicitly requested.
 
+## Refactoring impact check
+
+- Enumerate all Dart files under lib and test, including nested directories; inspect every reference to moved, renamed or removed symbols, not only changed files.
+- Verify direct imports or intentional exports for each consumer; Dart imports are not transitive.
+- Inspect interface implementations, constructor calls, tests, asset declarations and shader bindings together.
+- Compare frozen shader and parameter defaults against the accepted baseline.
+- Record the exact checked revision, findings and checks not executed. Require successful PR analysis, tests and release build before acceptance.
+
 ## PR and acceptance
 
-Every change goes through a PR. PR Validation must succeed; Pages Assembly must deploy the corresponding preview. Provide PR, Actions run and preview links, plus the actual head SHA and check results. Preview path: /flutter-motion-design-system/previews/pr-N/. The user must approve the current revision before merging. Recheck the head SHA and CI before merge. After merge verify main deployment and preview cleanup.
+Every change goes through a PR. PR Validation must succeed; Pages Assembly must deploy the corresponding preview for deployment-impacting changes only. For non-runtime changes, retain the previous preview and report its deployed SHA separately. Provide PR, Actions run and preview links, plus the actual head SHA and check results. Preview path: /flutter-motion-design-system/previews/pr-N/. The user must approve the current revision before merging. Recheck the head SHA and CI before merge. After merge verify preview cleanup; production content may be unchanged.
 
 ## Deployment
 
@@ -21,3 +29,7 @@ One repository, one Pages site. Assemble main at the root and successful same-re
 ## Scope and deferred work
 
 The v0.1.4 acceptance scope is normal PR CI, independent preview and user-approved merge. Dedicated multi-PR failure/concurrency tests, strict formatting enforcement, committed dependency lockfile and further infrastructure hardening are deferred to normal development. CI currently formats before analysis and archives the generated lockfile; neither is equivalent to a committed lockfile or a strict formatting gate.
+
+## Pages deployment impact
+
+PR validation remains independent and runs for all PR changes. Pages Assembly checks the actual before/after event diff for synchronize and main push (not the cumulative PR diff). Documentation, test-only files, golden fixtures under test, and explicitly listed validation-only tools do not deploy. Runtime sources, shaders, assets, web files, dependency manifests/locks, Pages workflow and unknown paths deploy conservatively. Mixed changes deploy. Renames count both paths. Missing commit history triggers deployment rather than silently skipping. PR open/reopen/close and manual dispatch always assemble to create or remove previews. Skipped deployment retains the previously published SHA; do not bump gallery version for documentation/test-only changes. Current assembly still rebuilds all open previews when deployment is required.
