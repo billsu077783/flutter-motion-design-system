@@ -82,7 +82,7 @@ class FMGlassGeometry {
     final scale = referenceSize.width / viewport.width;
     return FMGlassGeometry(
       halfSize: Size(component.width * scale / 2, component.height * scale / 2),
-      radius: cornerRadius * scale,
+      radius: math.min(cornerRadius, component.shortestSide / 2) * scale,
       opticalViewport: Size(viewport.width * scale, viewport.height * scale),
     );
   }

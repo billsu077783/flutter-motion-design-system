@@ -3,6 +3,15 @@ import 'package:flutter/widgets.dart';
 import 'package:fmds/fmds.dart';
 
 void main() {
+  test('layout radius is bounded by the shortest component side', () {
+    final geometry = FMGlassGeometry.fromLayout(
+      const Size(320, 200), const Size(100, 20), 100);
+    expect(geometry.radius, 10);
+    expect(geometry.halfSize, const Size(50, 10));
+    expect(geometry.interactionInsets(const Size(320, 200)),
+      const EdgeInsets.symmetric(horizontal: 110, vertical: 90));
+  });
+
   test('layout geometry preserves uniform scale in tall and wide viewports', () {
     for (final viewport in [const Size(200, 400), const Size(600, 180)]) {
       const component = Size(120, 60);
