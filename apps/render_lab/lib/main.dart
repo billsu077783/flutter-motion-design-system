@@ -6,6 +6,7 @@ import 'package:fmds/fmds.dart';
 import 'preview/lab_parameters.dart';
 import 'preview/lab_painter.dart';
 import 'preview/button_preview.dart';
+import 'preview/liquid_preview.dart';
 import 'preview/runtime_preview.dart';
 import 'preview/preview_environment.dart';
 import 'preview/preview_shell.dart';
@@ -171,11 +172,11 @@ class FMDSIndex extends StatelessWidget {
     const SizedBox(height:18),
     Wrap(spacing:8,runSpacing:8,children:[tag('iOS'),tag('ANDROID'),tag('WEB'),tag('01 / 04 ENGINES')]),
     section('01','Render engines','MATERIAL LAB'),
-    LayoutBuilder(builder:(context,c){final count=c.maxWidth>=720?4:2;final width=(c.maxWidth-(count-1)*10)/count;return Wrap(spacing:10,runSpacing:10,children:[for(var i=0;i<4;i++)SizedBox(width:width,child:Semantics(button:i==0,enabled:i==0,child:InkWell(onTap:i==0?()=>open(context):null,borderRadius:BorderRadius.circular(8),child:Container(padding:const EdgeInsets.all(12),decoration:BoxDecoration(color:const Color(0xff101b26),border:Border.all(color:i==0?const Color(0xff477e7c):line),borderRadius:BorderRadius.circular(8)),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+    LayoutBuilder(builder:(context,c){final count=c.maxWidth>=720?4:2;final width=(c.maxWidth-(count-1)*10)/count;return Wrap(spacing:10,runSpacing:10,children:[for(var i=0;i<4;i++)SizedBox(width:width,child:Semantics(button:i<2,enabled:i<2,child:InkWell(onTap:i==0?()=>open(context):i==1?()=>Navigator.of(context).push(MaterialPageRoute<void>(builder:(_)=>const FMLiquidPreview())):null,borderRadius:BorderRadius.circular(8),child:Container(padding:const EdgeInsets.all(12),decoration:BoxDecoration(color:const Color(0xff101b26),border:Border.all(color:i==0?const Color(0xff477e7c):line),borderRadius:BorderRadius.circular(8)),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
       SizedBox(height:82,width:double.infinity,child:CustomPaint(painter:FMEngineGlyph(i))),
       const SizedBox(height:12),Text(['Glass','Liquid','Metal','Light'][i],style:const TextStyle(color:ink,fontSize:19,fontWeight:FontWeight.w600)),
-      const SizedBox(height:7),tag(i==0?'BASELINE 1.0':'PLANNED',live:i==0),
-      const SizedBox(height:8),Text(i==0?'Open lab  >':'Not implemented',style:const TextStyle(color:muted,fontSize:11))
+      const SizedBox(height:7),tag(i==0?'BASELINE 1.0':i==1?'EXPERIMENT':'PLANNED',live:i<2),
+      const SizedBox(height:8),Text(i<2?'Open lab  >':'Not implemented',style:const TextStyle(color:muted,fontSize:11))
     ])))))]);}),
     section('02','Component library','01 LIVE COMPONENT'),
     catalogTile(context, 'Button', 'Interaction / press / focus / disabled', 'LIVE', () => const FMButtonPreview()),
