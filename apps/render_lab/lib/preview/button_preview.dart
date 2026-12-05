@@ -18,7 +18,7 @@ class _FMButtonPreviewState extends State<FMButtonPreview> with TickerProviderSt
   final backdropKey = GlobalKey();
   late final backdropCapture = FMBackdropCapture(backdropKey);
   late final refresh = FMBackdropRefresh(captureBackdrop);
-  bool autoBackdrop = false;
+  bool autoBackdrop = true;
   Size? lastViewport;
   double widthFactor = 1, heightFactor = 1;
   double radiusFactor = 1;
@@ -181,16 +181,23 @@ class _FMButtonPreviewState extends State<FMButtonPreview> with TickerProviderSt
       soft?.dispose();
       environment?.dispose();
       if (mounted) setState(() => loading = false);
+      if (mounted && autoBackdrop) refresh.invalidate();
     }
   }
 
   Future<void> captureBackdrop() async {
     if (capturing || loading || textures == null) return;
+    final viewport = lastViewport;
+    if (viewport == null || viewport.isEmpty) return;
     setState(() => capturing = true);
     FMSceneTextures? next;
     try {
       next = await backdropCapture.capture(environment: textures!.environment,
-        sigma: blurSigma * (lastViewport?.width ?? 512) * 2 / 320, pixelRatio: 2);
+        sigma: blurSigma * viewport.width * 2 / 320, pixelRatio: 2);
+      if (mounted && lastViewport != viewport) {
+        if (autoBackdrop) refresh.invalidate();
+        return;
+      }
       if (!mounted || next == null) return;
       final previous = textures;
       textures = next;
@@ -207,7 +214,10 @@ class _FMButtonPreviewState extends State<FMButtonPreview> with TickerProviderSt
       if (mounted) setState(() => error = e.toString());
     } finally {
       next?.dispose();
-      if (mounted) setState(() => capturing = false);
+      if (mounted) {
+        setState(() => capturing = false);
+        if (autoBackdrop && lastViewport != viewport) refresh.invalidate();
+      }
     }
   }
 
@@ -244,7 +254,7 @@ class _FMButtonPreviewState extends State<FMButtonPreview> with TickerProviderSt
             if (error != null) Text(error!) else if (runtime == null) const LinearProgressIndicator()
             else AspectRatio(aspectRatio: viewportRatio, child: ClipRRect(borderRadius: BorderRadius.circular(8),
               child: Stack(fit: StackFit.expand, children: [
-                RepaintBoundary(key: backdropKey, child: RawImage(image: background, fit: BoxFit.fill)),
+                RepaintBoundary(key: backdropKey, child: RawImage(image: background, fit: BoxFit.cover)),
                 LayoutBuilder(builder: (context, constraints) {
                   if (lastViewport != constraints.biggest) {
                     lastViewport = constraints.biggest;
