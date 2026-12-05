@@ -2,6 +2,7 @@ import 'package:flutter/scheduler.dart';
 
 import 'motion_contract.dart';
 import 'motion_controller.dart';
+import 'motion_policy.dart';
 
 /// A one-shot, asynchronous frame source. Cancelled callbacks must not fire.
 abstract interface class FMMotionFrameSource {
@@ -28,10 +29,27 @@ class FMMotionScheduler {
   FMMotionScheduler({
     required FMMotionFrameSource frameSource,
     this.onFrame,
-  }) : _source = frameSource;
+    FMMotionPolicy policy = FMMotionPolicy.standard,
+  }) : _source = frameSource, _policy = policy;
 
   final FMMotionFrameSource _source;
   final void Function()? onFrame;
+  FMMotionPolicy _policy;
+  FMMotionPolicy get policy => _policy;
+
+  /// Apply policy at the latest sampled frame. Reduced motion completes even
+  /// paused motions, clears their frame requests and never replays them.
+  void setPolicy(FMMotionPolicy value) {
+    _ensureAlive();
+    _policy = value;
+    if (value.reducedMotion) {
+      for (final motion in _motions) {
+        motion._controller.completeImmediately();
+        motion._resetFrame();
+      }
+    }
+    _reconcile();
+  }
   final Set<FMScheduledMotion> _motions = {};
   int? _pendingFrame;
   bool _dispatching = false;
@@ -57,7 +75,7 @@ class FMMotionScheduler {
     if (_suspended) return;
     _suspended = true;
     for (final motion in _motions) {
-      motion._lastFrame = null;
+      motion._resetFrame();
     }
     _reconcile();
   }
@@ -74,7 +92,7 @@ class FMMotionScheduler {
     _disposed = true;
     _cancelPendingFrame();
     for (final motion in _motions) {
-      motion._lastFrame = null;
+      motion._resetFrame();
       motion._controller.cancel();
     }
     _motions.clear();
@@ -110,15 +128,23 @@ class FMMotionScheduler {
     try {
       for (final motion in _motions.toList(growable: false)) {
         if (!motion._controller.needsFrame) {
-          motion._lastFrame = null;
+          motion._resetFrame();
           continue;
         }
         final previous = motion._lastFrame;
         motion._lastFrame = timestamp;
         // First frame (or a source-clock reset) establishes a new baseline.
-        if (previous == null || timestamp <= previous) continue;
-        motion._controller.advance(timestamp - previous);
-        if (!motion._controller.needsFrame) motion._lastFrame = null;
+        if (previous == null || timestamp <= previous) {
+          if (previous != null && timestamp < previous) motion._fractionalMicros = 0;
+          continue;
+        }
+        final scaled = (timestamp - previous).inMicroseconds *
+            _policy.speed + motion._fractionalMicros;
+        final micros = scaled.floor();
+        motion._fractionalMicros = scaled - micros;
+        if (micros == 0) continue;
+        motion._controller.advance(Duration(microseconds: micros));
+        if (!motion._controller.needsFrame) motion._resetFrame();
         changed = true;
       }
       if (changed) onFrame?.call();
@@ -137,6 +163,11 @@ class FMScheduledMotion {
   final FMMotionScheduler _scheduler;
   final FMMotionController _controller;
   Duration? _lastFrame;
+  double _fractionalMicros = 0;
+  void _resetFrame() {
+    _lastFrame = null;
+    _fractionalMicros = 0;
+  }
 
   FMMotionSample get sample => _controller.sample;
   Duration get elapsed => _controller.elapsed;
@@ -156,7 +187,7 @@ class FMScheduledMotion {
 
   void detach() {
     if (!_scheduler._motions.remove(this)) return;
-    _lastFrame = null;
+    _resetFrame();
     _controller.cancel();
     _scheduler._reconcile();
   }
@@ -165,7 +196,8 @@ class FMScheduledMotion {
     if (!isAttached) throw StateError('Motion is detached');
     final wasRunning = _controller.needsFrame;
     action();
-    if (!wasRunning || !_controller.needsFrame) _lastFrame = null;
+    if (_scheduler.policy.reducedMotion) _controller.completeImmediately();
+    if (!wasRunning || !_controller.needsFrame) _resetFrame();
     _scheduler._reconcile();
   }
 }

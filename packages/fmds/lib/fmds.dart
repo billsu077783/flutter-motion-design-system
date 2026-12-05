@@ -19,3 +19,5 @@ export 'src/motion/trajectories.dart';
 export 'src/motion/motion_controller.dart';
 
 export 'src/motion/motion_scheduler.dart';
+
+export 'src/motion/motion_policy.dart';

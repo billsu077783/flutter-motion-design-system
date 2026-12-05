@@ -56,6 +56,15 @@ class FMMotionController {
     }
   }
 
+  /// Complete active or paused motion at its semantic target, at rest.
+  /// Used by accessibility policy without inventing a new trajectory.
+  void completeImmediately() {
+    if (_status != FMMotionStatus.running && _status != FMMotionStatus.paused) return;
+    _sample = FMMotionSample(value: _target!, velocity: 0);
+    _trajectory = null;
+    _status = FMMotionStatus.completed;
+  }
+
   void pause() {
     if (needsFrame) _status = FMMotionStatus.paused;
   }
