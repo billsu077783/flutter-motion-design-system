@@ -1,0 +1,27 @@
+name: FMDS Candidate Preflight
+on:
+  push:
+    branches: ['candidate/**']
+permissions:
+  contents: read
+concurrency:
+  group: candidate-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  preflight:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: '3.38.5'
+      - name: Full preflight
+        env:
+          FMDS_BASE_HREF: /flutter-motion-design-system/previews/candidate/
+        run: bash tools/preflight.sh
+      - name: Record validated revision
+        run: |
+          echo "Validated SHA: $(git rev-parse HEAD)" >> "$GITHUB_STEP_SUMMARY"

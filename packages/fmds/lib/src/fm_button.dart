@@ -1,5 +1,6 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/rendering.dart';
 import 'component_surface.dart';
 import 'engine.dart';
 import 'runtime.dart';
@@ -79,7 +80,31 @@ class _FMButtonState extends State<FMButton> {
     );
     return FMComponentSurface(runtime: widget.runtime, configureLayout: widget.configureLayout,
       child: Padding(padding: widget.interactionInsets,
-        child: widget.interactionRadius == null ? interactive : ClipRRect(
-          borderRadius: BorderRadius.circular(widget.interactionRadius!), child: interactive)));
+        child: widget.interactionRadius == null ? interactive : _RoundedHitRegion(
+          radius: widget.interactionRadius!, child: ClipRRect(
+            borderRadius: BorderRadius.circular(widget.interactionRadius!), child: interactive))));
+  }
+}
+
+class _RoundedHitRegion extends SingleChildRenderObjectWidget {
+  const _RoundedHitRegion({required this.radius, required super.child});
+  final double radius;
+  @override
+  _RoundedHitRenderBox createRenderObject(BuildContext context) =>
+      _RoundedHitRenderBox(radius);
+  @override
+  void updateRenderObject(BuildContext context, _RoundedHitRenderBox renderObject) {
+    renderObject.radius = radius;
+  }
+}
+
+class _RoundedHitRenderBox extends RenderProxyBox {
+  _RoundedHitRenderBox(this.radius);
+  double radius;
+  @override
+  bool hitTest(BoxHitTestResult result, {required Offset position}) {
+    final shape = RRect.fromRectAndRadius(Offset.zero & size, Radius.circular(radius));
+    if (!shape.contains(position)) return false;
+    return super.hitTest(result, position: position);
   }
 }

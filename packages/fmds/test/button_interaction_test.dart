@@ -16,6 +16,9 @@ void main() {
     final center = tester.getCenter(find.byType(FMButton));
     await tester.tapAt(center + const Offset(-59, -29));
     expect(taps, 0);
+    await tester.tapAt(center + const Offset(59, 29));
+    await tester.tapAt(center + const Offset(70, 0));
+    expect(taps, 0);
     await tester.tapAt(center);
     expect(taps, 1);
     await tester.pumpWidget(host(const Size(80, 100)));
