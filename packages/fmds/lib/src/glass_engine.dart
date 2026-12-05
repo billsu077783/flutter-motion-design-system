@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/widgets.dart';
 import 'engine.dart';
 import 'spring.dart';
+import 'glass_motion.dart';
 import 'scene_texture.dart';
 
 import 'glass_material.dart';
@@ -117,20 +118,13 @@ class FMGlassRenderer implements FMAnimatedRenderer {
   FMSpringParameters spring;
   final ui.FragmentShader _shader;
   bool _attached = false, _disposed = false;
-  final FMSpring _spring = FMSpring();
-  bool _releasePending = false;
-  double _speed = 1;
+  final FMGlassMotion _motion = FMGlassMotion();
   @override
-  bool get needsFrame => !_spring.settled;
+  bool get needsFrame => _motion.needsFrame;
   @override
   void advance(double seconds) {
     if (!_attached || _disposed) return;
-    _spring.advance(seconds * _speed, mass: spring.mass,
-      stiffness: spring.stiffness, damping: spring.damping);
-    if (_releasePending && (_spring.value >= .65 || _spring.settled)) {
-      _releasePending = false;
-      _spring.target = 0;
-    }
+    _motion.advance(seconds, spring);
   }
   FMSceneTextures? _textures;
   bool _dark = false, _enabled = true;
@@ -167,15 +161,7 @@ class FMGlassRenderer implements FMAnimatedRenderer {
     _material = _intensity(parameters.materialIntensity);
     _highlight = _intensity(parameters.highlightIntensity);
     _ambient = _intensity(parameters.ambientIntensity);
-    _speed = parameters.animationSpeed.isFinite ? parameters.animationSpeed.clamp(0.1, 4.0).toDouble() : 1;
-    final target = state.enabled && state.pressed ? _intensity(parameters.motionIntensity).clamp(0.0,1.0).toDouble() : 0.0;
-    if (!parameters.reducedMotion && state.enabled && target == 0 && _spring.target > 0 && _spring.value < .65) {
-      _releasePending = true;
-    } else if (!_releasePending || target > 0 || !state.enabled || parameters.reducedMotion) {
-      _releasePending = false;
-      _spring.target = target;
-    }
-    if (parameters.reducedMotion || !state.enabled) _spring.snap(target);
+    _motion.update(state, parameters);
   }
   Map<String, double>? _effectiveOptics;
 
@@ -196,7 +182,7 @@ class FMGlassRenderer implements FMAnimatedRenderer {
   void paint(Canvas canvas, Size size) {
     final textures = _textures;
     if (!_attached || _disposed || textures == null) return;
-    _GlassPainter(textures.scene, textures.soft, _shader, _effectiveOptics ??= _resolveOptics(), _spring.value, _dark, 0, textures.environment, 0, 5, lighting, componentRadius: geometry.radius, componentHalfSize: geometry.halfSize, opticalViewport: geometry.opticalViewport).paint(canvas,size);
+    _GlassPainter(textures.scene, textures.soft, _shader, _effectiveOptics ??= _resolveOptics(), _motion.progress, _dark, 0, textures.environment, 0, 5, lighting, componentRadius: geometry.radius, componentHalfSize: geometry.halfSize, opticalViewport: geometry.opticalViewport).paint(canvas,size);
   }
   @override
   void detach() { _attached = false; _textures?.dispose(); _textures = null; }
