@@ -114,4 +114,72 @@ void main() {
     expect(_alpha(pixels, size, 100, 140), lessThan(8));
     expect(_alpha(pixels, size, 30, 200), lessThan(32));
   });
+
+  test('quality switches preserve high baseline and geometry', () async {
+    final engine = FMGlassEngine(shaderAsset: 'shaders/component_glass.frag');
+    addTearDown(engine.dispose);
+    await engine.initialize();
+    final renderer = engine.createRenderer(FMComponentKind.button);
+    addTearDown(renderer.dispose);
+    renderer.attach();
+    final scene = await _scene();
+    addTearDown(scene.dispose);
+    renderer.setScene(scene, scene, scene);
+    const size = ui.Size(320, 200);
+    const state = FMComponentState();
+    renderer.update(state, const FMParameters());
+    final high = await _render(renderer, size);
+    expect(renderer.usingFallback, isFalse);
+    renderer.update(state, const FMParameters(quality: FMQuality.medium));
+    final medium = await _render(renderer, size);
+    expect(renderer.usingFallback, isFalse);
+    expect(medium, isNot(orderedEquals(high)));
+    renderer.update(state, const FMParameters(quality: FMQuality.low));
+    expect(renderer.fallbackReason, 'low quality');
+    final low = await _render(renderer, size);
+    expect(_alpha(low, size, 160, 100), greaterThan(100));
+    expect(_alpha(low, size, 0, 0), 0);
+    renderer.update(const FMComponentState(pressed: true),
+      const FMParameters(quality: FMQuality.low, reducedMotion: true));
+    final pressed = await _render(renderer, size);
+    expect(_alpha(pressed, size, 45, 100), lessThan(_alpha(low, size, 45, 100)));
+    renderer.update(state, const FMParameters(reducedMotion: true));
+    expect(await _render(renderer, size), orderedEquals(high));
+  });
+
+  test('missing scene renders fallback and recovers when supplied', () async {
+    final engine = FMGlassEngine(shaderAsset: 'shaders/component_glass.frag');
+    addTearDown(engine.dispose);
+    await engine.initialize();
+    final renderer = engine.createRenderer(FMComponentKind.button);
+    addTearDown(renderer.dispose);
+    renderer.attach();
+    const size = ui.Size(320, 200);
+    expect(renderer.fallbackReason, 'scene unavailable');
+    expect(_alpha(await _render(renderer, size), size, 160, 100), greaterThan(100));
+    final scene = await _scene();
+    addTearDown(scene.dispose);
+    renderer.setScene(scene, scene, scene);
+    expect(renderer.usingFallback, isFalse);
+    expect(_alpha(await _render(renderer, size), size, 160, 100), 255);
+    renderer.detach();
+    expect(_alpha(await _render(renderer, size), size, 160, 100), 0);
+  });
+
+  test('shader initialization failure supports fallback and strict mode', () async {
+    final engine = FMGlassEngine(shaderAsset: 'shaders/absent.frag');
+    addTearDown(engine.dispose);
+    await engine.initialize();
+    expect(engine.shaderError, isNotNull);
+    final renderer = engine.createRenderer(FMComponentKind.button);
+    addTearDown(renderer.dispose);
+    renderer.attach();
+    expect(renderer.fallbackReason, 'shader unavailable');
+    const size = ui.Size(320, 200);
+    expect(_alpha(await _render(renderer, size), size, 160, 100), greaterThan(100));
+    final strict = FMGlassEngine(shaderAsset: 'shaders/absent.frag', allowShaderFallback: false);
+    addTearDown(strict.dispose);
+    await expectLater(strict.initialize(), throwsA(anything));
+  });
+
 }

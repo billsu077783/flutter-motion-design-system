@@ -19,6 +19,7 @@ class _FMButtonPreviewState extends State<FMButtonPreview> with TickerProviderSt
   late final backdropCapture = FMBackdropCapture(backdropKey);
   late final refresh = FMBackdropRefresh(captureBackdrop);
   bool autoBackdrop = true;
+  FMQuality quality = FMQuality.high;
   Size? lastViewport;
   double widthFactor = 1, heightFactor = 1;
   double radiusFactor = 1;
@@ -265,7 +266,7 @@ class _FMButtonPreviewState extends State<FMButtonPreview> with TickerProviderSt
                   componentSize: Size(viewport.width * 248 * widthFactor / 320,
                     viewport.height * 66 * heightFactor / 200),
                   cornerRadius: viewport.width * 28.8 * radiusFactor / 320,
-                  parameters: FMParameters(reducedMotion: reduced, animationSpeed: value('animationSpeed', 1),
+                  parameters: FMParameters(quality: quality, reducedMotion: reduced, animationSpeed: value('animationSpeed', 1),
                     motionIntensity: value('motionIntensity', 1), materialIntensity: value('materialIntensity', 1),
                     highlightIntensity: value('highlightIntensity', 1), ambientIntensity: value('ambientIntensity', 1)),
                   onPressed: enabled ? () => setState(() => taps++) : null,
@@ -285,6 +286,16 @@ class _FMButtonPreviewState extends State<FMButtonPreview> with TickerProviderSt
               control(enabled ? 'Enabled' : 'Disabled', () => setState(() => enabled = !enabled)),
               control(reduced ? 'Reduced motion' : 'Full motion', () => setState(() => reduced = !reduced)),
             ]),
+            const SizedBox(height: 12),
+            const Text('QUALITY / M2-04', style: TextStyle(color: FMPreviewStyle.muted, fontSize: 11, letterSpacing: 1)),
+            Wrap(spacing: 8, runSpacing: 8, children: [
+              for (final tier in FMQuality.values)
+                ChoiceChip(label: Text(tier.name), selected: quality == tier,
+                  onSelected: (_) => setState(() => quality = tier)),
+            ]),
+            Text(quality == FMQuality.low ? 'Texture-free fallback' :
+              engine.shaderError != null ? 'Shader unavailable / fallback' :
+              quality == FMQuality.medium ? 'Reduced optical coefficients' : 'Frozen high-quality optics'),
             const SizedBox(height: 12),
             const Text('GEOMETRY LAB / M2-01', style: TextStyle(color: FMPreviewStyle.muted, fontSize: 11, letterSpacing: 1)),
             const SizedBox(height: 8),
