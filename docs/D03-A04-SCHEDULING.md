@@ -1,0 +1,7 @@
+# D03-A04 — Shared frame scheduling candidate
+
+One scheduler owns one outstanding asynchronous one-shot frame request, multiplexing independent scalar controllers. The frame-source interface supports deterministic fake-clock tests; the Flutter adapter uses SchedulerBinding transient callbacks. No engine, component, Gallery, Glass, shader or legacy spring changes.
+
+Scheduler-owned motions expose lifecycle commands and read-only samples. First frame after activation/resume establishes a per-motion timestamp baseline; running retargets use the last sampled frame as their origin. A backward source-clock jump rebases without advancing negative time. Completion, pause, cancellation, detach and disposal stop idle frame requests. Explicit suspension resets baselines for all motions, excluding suspended time. Callers must forward app visibility/lifecycle suspension where required; automatic widget/app lifecycle integration is not included. The aggregate onFrame callback runs once after sampling, including terminal updates, and may issue motion commands. Synchronous command changes can be read immediately; they do not fire onFrame.
+
+Candidate tests cover shared requests, independent origins, pause/resume, suspension, retargeting, timestamp reset, lifecycle cleanup, reentrant commands and Flutter adapter timing. Exact candidate preflight and formal PR CI are required before task acceptance. Reduced-motion policy remains A05; Motion Lab and profiling remain A06.
