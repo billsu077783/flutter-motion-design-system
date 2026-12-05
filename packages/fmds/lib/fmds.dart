@@ -13,3 +13,5 @@ export 'src/engine_binding.dart';
 export 'src/engine_domain_scope.dart';
 
 export 'src/motion/motion_contract.dart';
+
+export 'src/motion/trajectories.dart';
