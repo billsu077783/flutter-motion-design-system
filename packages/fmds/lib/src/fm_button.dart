@@ -7,13 +7,15 @@ import 'runtime.dart';
 /// First interaction component. Host supplies an initialized runtime and size.
 class FMButton extends StatefulWidget {
   const FMButton({super.key, required this.runtime, required this.child,
-    required this.onPressed, this.parameters = const FMParameters(), this.interactionInsets = EdgeInsets.zero});
+    required this.onPressed, this.parameters = const FMParameters(), this.interactionInsets = EdgeInsets.zero, this.interactionRadius, this.configureLayout});
   final FMComponentRuntime runtime;
   final Widget child;
   final VoidCallback? onPressed;
   final FMParameters parameters;
   /// Insets separating the material canvas from the interactive content.
   final EdgeInsets interactionInsets;
+  final double? interactionRadius;
+  final void Function(FMComponentRenderer, Size)? configureLayout;
 
   @override
   State<FMButton> createState() => _FMButtonState();
@@ -48,9 +50,8 @@ class _FMButtonState extends State<FMButton> {
   }
 
   @override
-  Widget build(BuildContext context) => FMComponentSurface(runtime: widget.runtime, child: Padding(
-      padding: widget.interactionInsets,
-      child: Semantics(button: true, enabled: _enabled, onTap: widget.onPressed,
+  Widget build(BuildContext context) {
+    final interactive = Semantics(button: true, enabled: _enabled, onTap: widget.onPressed,
       child: FocusableActionDetector(
       enabled: _enabled,
       onFocusChange: (value) { _focused = value; _sync(); },
@@ -75,6 +76,10 @@ class _FMButtonState extends State<FMButton> {
         child: widget.child,
       ),
     ),
-    )),
-  );
+    );
+    return FMComponentSurface(runtime: widget.runtime, configureLayout: widget.configureLayout,
+      child: Padding(padding: widget.interactionInsets,
+        child: widget.interactionRadius == null ? interactive : ClipRRect(
+          borderRadius: BorderRadius.circular(widget.interactionRadius!), child: interactive)));
+  }
 }

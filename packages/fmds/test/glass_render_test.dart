@@ -73,6 +73,26 @@ void main() {
     expect(await _render(renderer, size), orderedEquals(normal));
   });
 
+  test('glass shader handles compact, tall and wide geometry', () async {
+    final engine = FMGlassEngine(shaderAsset: 'shaders/component_glass.frag');
+    addTearDown(engine.dispose);
+    await engine.initialize();
+    final renderer = engine.createRenderer(FMComponentKind.button);
+    addTearDown(renderer.dispose);
+    renderer.attach();
+    final scene = await _scene();
+    addTearDown(scene.dispose);
+    renderer.setScene(scene, scene, scene);
+    renderer.update(const FMComponentState(), const FMParameters(reducedMotion: true));
+    for (final component in [const ui.Size(12, 12), const ui.Size(20, 160), const ui.Size(280, 20)]) {
+      const viewport = ui.Size(320, 200);
+      renderer.geometry = FMGlassGeometry.fromLayout(viewport, component, 100);
+      final pixels = await _render(renderer, viewport);
+      expect(_alpha(pixels, viewport, 160, 100), 255);
+      expect(_alpha(pixels, viewport, 0, 0), lessThan(8));
+    }
+  });
+
   test('responsive glass renders within logical geometry', () async {
     const size = ui.Size(200, 400);
     final engine = FMGlassEngine(

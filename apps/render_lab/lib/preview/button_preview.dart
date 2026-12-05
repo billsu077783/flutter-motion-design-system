@@ -22,19 +22,13 @@ class _FMButtonPreviewState extends State<FMButtonPreview> with TickerProviderSt
   Size? lastViewport;
   double widthFactor = 1, heightFactor = 1;
   double radiusFactor = 1;
+  double viewportRatio = 1.6;
   FMGlassGeometry get geometry => FMGlassGeometry.fromLayout(
     FMGlassGeometry.referenceSize, Size(248 * widthFactor, 66 * heightFactor),
     28.8 * radiusFactor);
-  void changeRadius(double radius) {
-    setState(() => radiusFactor = radius);
-    runtime?.configure((renderer) {
-      if (renderer is FMGlassRenderer) renderer.geometry = geometry;
-    });
-  }
-  void changeGeometry(double width, double height) {
+  void changeRadius(double radius) => setState(() => radiusFactor = radius);
+  void changeGeometry(double width, double height) =>
     setState(() { widthFactor = width; heightFactor = height; });
-    runtime?.configure((renderer) { if (renderer is FMGlassRenderer) renderer.geometry = geometry; });
-  }
   static const motionControls = [
     FMNumericParameter('mass', 'Mass', .5, 3, 1, 25),
     FMNumericParameter('stiffness', 'Stiffness', 60, 380, 180, 320),
@@ -248,7 +242,7 @@ class _FMButtonPreviewState extends State<FMButtonPreview> with TickerProviderSt
             const Text('Button / spring feedback', style: TextStyle(fontSize: 13)),
             const SizedBox(height: 4),
             if (error != null) Text(error!) else if (runtime == null) const LinearProgressIndicator()
-            else AspectRatio(aspectRatio: 1.6, child: ClipRRect(borderRadius: BorderRadius.circular(8),
+            else AspectRatio(aspectRatio: viewportRatio, child: ClipRRect(borderRadius: BorderRadius.circular(8),
               child: Stack(fit: StackFit.expand, children: [
                 RepaintBoundary(key: backdropKey, child: RawImage(image: background, fit: BoxFit.fill)),
                 LayoutBuilder(builder: (context, constraints) {
@@ -256,8 +250,11 @@ class _FMButtonPreviewState extends State<FMButtonPreview> with TickerProviderSt
                     lastViewport = constraints.biggest;
                     if (autoBackdrop) refresh.invalidate();
                   }
-                  return FMButton(runtime: runtime!,
-                  interactionInsets: geometry.interactionInsets(constraints.biggest),
+                  final viewport = constraints.biggest;
+                  return FMGlassButtonLayout(runtime: runtime!,
+                  componentSize: Size(viewport.width * 248 * widthFactor / 320,
+                    viewport.height * 66 * heightFactor / 200),
+                  cornerRadius: viewport.width * 28.8 * radiusFactor / 320,
                   parameters: FMParameters(reducedMotion: reduced, animationSpeed: value('animationSpeed', 1),
                     motionIntensity: value('motionIntensity', 1), materialIntensity: value('materialIntensity', 1),
                     highlightIntensity: value('highlightIntensity', 1), ambientIntensity: value('ambientIntensity', 1)),
@@ -279,13 +276,22 @@ class _FMButtonPreviewState extends State<FMButtonPreview> with TickerProviderSt
               control(reduced ? 'Reduced motion' : 'Full motion', () => setState(() => reduced = !reduced)),
             ]),
             const SizedBox(height: 12),
-            const Text('GEOMETRY', style: TextStyle(color: FMPreviewStyle.muted, fontSize: 11, letterSpacing: 1)),
+            const Text('GEOMETRY LAB / M2-01', style: TextStyle(color: FMPreviewStyle.muted, fontSize: 11, letterSpacing: 1)),
             const SizedBox(height: 8),
+            Wrap(spacing: 8, runSpacing: 8, children: [
+              control('Wide', () => setState(() => viewportRatio = 2.4)),
+              control('Baseline', () => setState(() => viewportRatio = 1.6)),
+              control('Square', () => setState(() => viewportRatio = 1)),
+              control('Tall', () => setState(() => viewportRatio = .8)),
+              control('Reset geometry', () => setState(() {
+                viewportRatio = 1.6; widthFactor = 1; heightFactor = 1; radiusFactor = 1;
+              })),
+            ]),
             FMPreviewSlider(label: 'Width scale', value: widthFactor, min: .4, max: 1.2, onChanged: (value) => changeGeometry(value, heightFactor)),
             FMPreviewSlider(label: 'Height scale', value: heightFactor, min: .5, max: 2, onChanged: (value) => changeGeometry(widthFactor, value)),
             FMPreviewSlider(label: 'Corner radius scale', value: radiusFactor, min: 0, max: 2, onChanged: changeRadius),
             const SizedBox(height: 8),
-            Text('REFERENCE / ${geometry.layoutBounds(FMGlassGeometry.referenceSize).width.toStringAsFixed(0)} × ${geometry.layoutBounds(FMGlassGeometry.referenceSize).height.toStringAsFixed(0)} · R ${geometry.layoutRadius(FMGlassGeometry.referenceSize).toStringAsFixed(1)}',
+            Text('BASELINE REFERENCE / ${geometry.layoutBounds(FMGlassGeometry.referenceSize).width.toStringAsFixed(0)} × ${geometry.layoutBounds(FMGlassGeometry.referenceSize).height.toStringAsFixed(0)} · R ${geometry.layoutRadius(FMGlassGeometry.referenceSize).toStringAsFixed(1)}',
               style: const TextStyle(color: FMPreviewStyle.muted, fontSize: 11)),
             const SizedBox(height: 12), Text('ACTIVATIONS / $taps', style: const TextStyle(color: Color(0xff91a2b6), fontSize: 11)),
           ])),
