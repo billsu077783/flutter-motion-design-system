@@ -22,9 +22,16 @@ class FMBackdropCapture {
     if (!pixelRatio.isFinite || pixelRatio <= 0) {
       throw ArgumentError.value(pixelRatio);
     }
+    if (!sigma.isFinite || sigma < 0) throw ArgumentError.value(sigma);
     final generation = ++_generation;
     final boundary = boundaryKey.currentContext?.findRenderObject();
     if (boundary is! RenderRepaintBoundary || !boundary.attached) return null;
+    final bounds = Offset.zero & boundary.size;
+    if (region != null && (!region.isFinite || region.isEmpty ||
+        region.left < 0 || region.top < 0 ||
+        region.right > bounds.right || region.bottom > bounds.bottom)) {
+      throw ArgumentError.value(region, 'region');
+    }
     final retainedEnvironment = environment.clone();
     ui.Image? full, scene, soft;
     try {
@@ -35,7 +42,7 @@ class FMBackdropCapture {
       } else {
         final pixels = Rect.fromLTRB(region.left * pixelRatio, region.top * pixelRatio,
           region.right * pixelRatio, region.bottom * pixelRatio);
-        scene = await fmCropScene(full, pixels, pixels.width.round(), pixels.height.round());
+        scene = await fmCropScene(full, pixels, pixels.width.ceil(), pixels.height.ceil());
       }
       soft = await fmBlurTexture(scene, sigma);
       if (_disposed || generation != _generation) return null;
