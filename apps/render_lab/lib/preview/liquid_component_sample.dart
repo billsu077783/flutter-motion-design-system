@@ -23,7 +23,7 @@ class _FMLiquidComponentSampleState extends State<FMLiquidComponentSample>{
   Size? viewport;
   Rect? region, capturedRegion;
   int generation=0,taps=0;
-  bool dark=false,enabled=true,auto=true;
+  bool dark=false,enabled=true,auto=true,legacyFlat=false;
   FMQuality quality=FMQuality.high;
   String engineId='liquid',activeEngine='liquid';
   String? error;
@@ -56,7 +56,7 @@ class _FMLiquidComponentSampleState extends State<FMLiquidComponentSample>{
     final current=region==capturedRegion?textures:null;
     if(renderer is FMLiquidRenderer){
       renderer.configureComponent(material:widget.material,
-        geometry:FMLiquidComponentGeometry(cornerRadius:radius),dark:dark);
+        geometry:FMLiquidComponentGeometry(cornerRadius:radius,legacyFlat:legacyFlat),dark:dark);
       if(current!=null){renderer.setScene(current.scene);}else{renderer.clearScene();}
     }else if(renderer is FMGlassRenderer){
       final size=region?.size;
@@ -103,7 +103,7 @@ class _FMLiquidComponentSampleState extends State<FMLiquidComponentSample>{
   Widget build(BuildContext context){
     final current=runtime;
     return Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-      const Text('E03 / Component-local surface + live capture'),
+      const Text('E03-F01 / Component body profile + live capture'),
       const SizedBox(height:8),
       if(error!=null)Text(error!),
       if(current==null)const LinearProgressIndicator()
@@ -142,10 +142,17 @@ class _FMLiquidComponentSampleState extends State<FMLiquidComponentSample>{
           setState(()=>dark=v);current?.configure(configure);
         }),
       ]),
+      const Text('COMPONENT OPTICAL PROFILE / SAME MATERIAL'),
+      Wrap(spacing:8,runSpacing:8,children:[
+        ChoiceChip(label:const Text('Curved C2 adaptation'),selected:!legacyFlat,
+          onSelected:(_){setState(()=>legacyFlat=false);current?.configure(configure);}),
+        ChoiceChip(label:const Text('Original E03'),selected:legacyFlat,
+          onSelected:(_){setState(()=>legacyFlat=true);current?.configure(configure);}),
+      ]),
       Text('Corner radius / ${radius.toStringAsFixed(0)}'),
       Slider(value:radius,min:0,max:60,onChanged:(v){setState(()=>radius=v);current?.configure(configure);}),
       Text('Active engine: $activeEngine / activations: $taps'),
-      const Text('High and medium use the frozen optical profile; low/missing texture use a static fallback. E04 adds state motion.'),
+      const Text('Curved adaptation changes local height-field and scale, not the frozen C2 material. Original E03 is retained for comparison. High and medium share the optical profile; low/missing texture use fallback. E04 adds state motion.'),
     ]);
   }
 }

@@ -7,3 +7,6 @@ E03-03 uses existing FMBackdropCapture and FMBackdropRefresh for isolated backgr
 Potential limitations: capture uses host-supplied aligned region and may show the last snapshot until refresh completes. Medium is not a lower GPU-cost tier yet; no automatic platform capability certification. Component-local shader is a separate geometry/compositing adaptation, not an optical improvement.
 
 Local layout changes invalidate mismatched captured-region resources; the previous same-region snapshot may remain visible during refresh. Active engine diagnostics update after frame boundaries rather than listening to every state update during build.
+
+
+User identified flat component body in E03 screenshots; E03 visual gate blocked by E03-F01. See D06-E03-F01-COMPONENT-OPTICS.md.

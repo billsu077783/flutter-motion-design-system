@@ -46,13 +46,15 @@ void _range(double v,double min,double max){
 /// geometry remains separate and unchanged.
 @immutable
 class FMLiquidComponentGeometry {
-  const FMLiquidComponentGeometry._(this.cornerRadius);
-  factory FMLiquidComponentGeometry({double cornerRadius=22}){
+  const FMLiquidComponentGeometry._(this.cornerRadius,this.legacyFlat);
+  factory FMLiquidComponentGeometry({double cornerRadius=22,bool legacyFlat=false}){
     if(!cornerRadius.isFinite||cornerRadius<0){
       throw ArgumentError.value(cornerRadius,'cornerRadius');
     }
-    return FMLiquidComponentGeometry._(cornerRadius);
+    return FMLiquidComponentGeometry._(cornerRadius,legacyFlat);
   }
-  static const standard=FMLiquidComponentGeometry._(22);
+  static const standard=FMLiquidComponentGeometry._(22,false);
   final double cornerRadius;
+  /// Diagnostic comparison with the original E03 component adaptation.
+  final bool legacyFlat;
 }

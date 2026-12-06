@@ -129,6 +129,7 @@ class FMLiquidRenderer implements FMComponentRenderer {
       m.absorption.$1,m.absorption.$2,m.absorption.$3,3,local?corner:(g.organic?1:0),
       m.bodyDepth,m.softHighlight,m.internalBend];
     for(var i=0;i<values.length;i++){shader.setFloat(i,values[i]);}
+    if(local)shader.setFloat(18,_componentGeometry.legacyFlat?1.0:.32);
     shader.setImageSampler(0,scene);
     canvas.drawRect(Offset.zero&size,Paint()..shader=shader);
   }
