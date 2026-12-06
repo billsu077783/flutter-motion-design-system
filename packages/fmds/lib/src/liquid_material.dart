@@ -44,7 +44,7 @@ void _range(double v,double min,double max){
 
 /// Component height-field profiles. Older profiles remain selectable for
 /// exact same-geometry comparison; material and silhouette are independent.
-enum FMLiquidComponentProfile { original, curved, rounded }
+enum FMLiquidComponentProfile { original, curved, rounded, radialDome }
 
 /// Component-local shape, in logical pixels. The optical droplet reference
 /// geometry remains separate and unchanged.
@@ -57,9 +57,9 @@ class FMLiquidComponentGeometry {
       throw ArgumentError.value(cornerRadius,'cornerRadius');
     }
     return FMLiquidComponentGeometry._(cornerRadius,
-      profile??(legacyFlat?FMLiquidComponentProfile.original:FMLiquidComponentProfile.rounded));
+      profile??(legacyFlat?FMLiquidComponentProfile.original:FMLiquidComponentProfile.curved));
   }
-  static const standard=FMLiquidComponentGeometry._(22,FMLiquidComponentProfile.rounded);
+  static const standard=FMLiquidComponentGeometry._(22,FMLiquidComponentProfile.curved);
   final double cornerRadius;
   /// Diagnostic comparison with the original E03 component adaptation.
   final FMLiquidComponentProfile profile;

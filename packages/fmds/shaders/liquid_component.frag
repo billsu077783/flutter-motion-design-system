@@ -17,7 +17,7 @@ uniform float uInternalBend;
 // 1.0 is the previous local normalization. .32 maps the button-height
 // viewport back to the C2 reference viewport scale.
 uniform float uOpticalScale;
-// 0 preserves E03/F01 exactly; 1 adds the biaxial component crown.
+// 0 preserves E03/F01, 1 preserves rejected F02, 2 selects radial dome.
 uniform float uRoundedCrown;
 uniform sampler2D uScene;
 out vec4 fragColor;
@@ -30,7 +30,41 @@ float field(vec2 p) {
 }
 // C: steep but bounded contact curvature, high contrast angular studio,
 // two-interface transmission with an explicit exit-reflection budget.
+// Radial gauge of the *actual* rounded rectangle. The boundary along
+// each ray is the intersection with a straight side or corner circle.
+// Unlike multiplying the F01 height by a masked shoulder, a single
+// monotone cap of this convex gauge introduces no internal valleys.
+float radialGauge(vec2 p) {
+  vec2 q=abs(p);
+  float l=length(q);
+  if(l<.000001)return 0.;
+  vec2 dir=q/l;
+  vec2 h=max(vec2(uHalfWidth,uHalfHeight),vec2(.001));
+  float r=clamp(uCorner,0.,min(h.x,h.y));
+  vec2 sides=h/max(dir,vec2(.000001));
+  float boundary=min(sides.x,sides.y);
+  if(r>.000001) {
+    bool straightX=sides.x<=sides.y && sides.x*dir.y<=h.y-r;
+    bool straightY=sides.y<=sides.x && sides.y*dir.x<=h.x-r;
+    if(!straightX&&!straightY){
+      vec2 c=h-vec2(r);
+      float along=dot(c,dir);
+      float discriminant=max(0.,along*along-dot(c,c)+r*r);
+      boundary=along+sqrt(discriminant);
+    }
+  }
+  return l/max(boundary,.000001);
+}
 float heightAt(vec2 p) {
+  if(uRoundedCrown>1.5){
+    // The whole surface is derived from a single gauge, not a blend of
+    // nearest-edge and axial slopes. Preserve the C2 height response and
+    // center thickness; silhouette/AA still use the exact SDF.
+    float depth=max(0.,1.-radialGauge(p))*min(uHalfWidth,uHalfHeight)*
+      uOpticalScale/max(.001,uRadius);
+    float t=1.-exp(-2.1*depth);
+    return (uHeight/uOpticalScale)*(sqrt(.006+1.994*t-t*t)-sqrt(.006))/(1.-sqrt(.006));
+  }
   float localDepth=max(0.,-field(p));
   // Keep the rounded-rectangle silhouette and edge distance. Blend toward
   // a differentiable broad cap inside, not a saturated nearest-edge plateau.

@@ -196,7 +196,7 @@ void main(){
     r.setScene(image);
     final f01=FMLiquidComponentGeometry(cornerRadius:30,profile:FMLiquidComponentProfile.curved);
     final f02=FMLiquidComponentGeometry(cornerRadius:30,profile:FMLiquidComponentProfile.rounded);
-    expect(FMLiquidComponentGeometry.standard.profile,FMLiquidComponentProfile.rounded);
+    expect(FMLiquidComponentGeometry.standard.profile,FMLiquidComponentProfile.curved);
     expect(FMLiquidComponentGeometry(legacyFlat:true).profile,FMLiquidComponentProfile.original);
     for(final size in [const Size(320,100),const Size(100,320),const Size(100,100)]){
       for(final material in [FMLiquidMaterial.water,FMLiquidMaterial.gel,FMLiquidMaterial.amber]){
@@ -220,6 +220,50 @@ void main(){
         expect(await render(r.paint,size:size),orderedEquals(next));
         r.configureComponent(material:material,geometry:f01);
         expect(await render(r.paint,size:size),orderedEquals(old));
+      }
+    }
+  });
+
+  test('F03 is opt-in; restored F01 default and radial dome preserve shape and round trip',() async{
+    final e=FMLiquidEngine(mode:FMLiquidRenderMode.component,
+      shaderAsset:'shaders/liquid_component.frag');
+    addTearDown(e.dispose);
+    await e.initialize();
+    final r=e.createRenderer(FMComponentKind.button)..attach();
+    addTearDown(r.dispose);
+    final recorder=ui.PictureRecorder();
+    Canvas(recorder).drawColor(const Color(0xff91a6bd),BlendMode.src);
+    final picture=recorder.endRecording();
+    final image=await picture.toImage(160,100);
+    picture.dispose();
+    addTearDown(image.dispose);
+    r.setScene(image);
+    expect(FMLiquidComponentGeometry().profile,FMLiquidComponentProfile.curved);
+    expect(FMLiquidComponentGeometry(legacyFlat:true).profile,FMLiquidComponentProfile.original);
+    for(final size in [const Size(320,100),const Size(100,320),const Size(100,100)]){
+      for(final radius in [0.0,22.0,60.0]){
+        final baseline=FMLiquidComponentGeometry(cornerRadius:radius);
+        final experiment=FMLiquidComponentGeometry(cornerRadius:radius,
+          profile:FMLiquidComponentProfile.radialDome);
+        for(final material in [FMLiquidMaterial.water,FMLiquidMaterial.gel,FMLiquidMaterial.amber]){
+          r.configureComponent(material:material,geometry:baseline);
+          final first=await render(r.paint,size:size);
+          r.configureComponent(material:material,geometry:experiment);
+          final next=await render(r.paint,size:size);
+          expect(r.material,same(material));
+          var changes=0;
+          for(var i=0;i<first.length;i+=4){
+            expect(next[i+3],first[i+3],reason:'same local silhouette');
+            if(first[i+3]==255&&
+              ((first[i]-next[i]).abs()+(first[i+1]-next[i+1]).abs()+
+              (first[i+2]-next[i+2]).abs()>6))changes++;
+          }
+          expect(next[(size.height.toInt()~/2*size.width.toInt()+size.width.toInt()~/2)*4+3],255);
+          // At least one true optical difference in a non-square geometry.
+          if(size.width!=size.height)expect(changes,greaterThan(0));
+          r.configureComponent(material:material,geometry:baseline);
+          expect(await render(r.paint,size:size),orderedEquals(first));
+        }
       }
     }
   });

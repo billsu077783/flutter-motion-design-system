@@ -23,8 +23,8 @@ class _FMLiquidComponentSampleState extends State<FMLiquidComponentSample>{
   Size? viewport;
   Rect? region, capturedRegion;
   int generation=0,taps=0;
-  bool dark=false,enabled=true,auto=true;
-  FMLiquidComponentProfile profile=FMLiquidComponentProfile.rounded;
+  bool dark=false,enabled=true,auto=true,contactShadow=false;
+  FMLiquidComponentProfile profile=FMLiquidComponentProfile.curved;
   FMQuality quality=FMQuality.high;
   String engineId='liquid',activeEngine='liquid';
   String? error;
@@ -104,7 +104,7 @@ class _FMLiquidComponentSampleState extends State<FMLiquidComponentSample>{
   Widget build(BuildContext context){
     final current=runtime;
     return Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-      const Text('E03-F02 / Biaxial liquid crown + live capture'),
+      const Text('E03-F03 / F01 baseline + radial dome experiment'),
       const SizedBox(height:8),
       if(error!=null)Text(error!),
       if(current==null)const LinearProgressIndicator()
@@ -120,6 +120,13 @@ class _FMLiquidComponentSampleState extends State<FMLiquidComponentSample>{
         }
         return Stack(fit:StackFit.expand,children:[
           RepaintBoundary(key:boundaryKey,child:RawImage(image:widget.scene,fit:BoxFit.fill)),
+          if(contactShadow&&activeEngine=='liquid'&&quality!=FMQuality.low)
+            Positioned.fromRect(rect:bounds,child:IgnorePointer(child:DecoratedBox(
+              decoration:BoxDecoration(
+                borderRadius:BorderRadius.circular(radius.clamp(0.0,bounds.shortestSide/2).toDouble()),
+                boxShadow:const [BoxShadow(color:Color(0x400d2034),blurRadius:9,offset:Offset(1,4))],
+              ),
+            ))),
           Positioned.fromRect(rect:bounds,child:FMEngineBinding(runtime:current,registry:registry,
             appDefault:'liquid',engineId:engineId,
             onError:(e,_)=>setState(()=>error=e.toString()),
@@ -146,17 +153,20 @@ class _FMLiquidComponentSampleState extends State<FMLiquidComponentSample>{
       const Text('COMPONENT OPTICAL PROFILE / SAME MATERIAL'),
       Wrap(spacing:8,runSpacing:8,children:[
         for(final entry in const {
-          FMLiquidComponentProfile.rounded:'F02 / Rounded crown',
-          FMLiquidComponentProfile.curved:'F01 / Curved adaptation',
+          FMLiquidComponentProfile.curved:'F01 / Default baseline',
+          FMLiquidComponentProfile.radialDome:'F03 / Radial dome experiment',
+          FMLiquidComponentProfile.rounded:'F02 / Rejected crown',
           FMLiquidComponentProfile.original:'Original E03',
         }.entries)
           ChoiceChip(label:Text(entry.value),selected:profile==entry.key,
             onSelected:(_){setState(()=>profile=entry.key);current?.configure(configure);}),
       ]),
+      FilterChip(label:const Text('Contact shadow / lab only'),selected:contactShadow,
+        onSelected:(v)=>setState(()=>contactShadow=v)),
       Text('Corner radius / ${radius.toStringAsFixed(0)}'),
       Slider(value:radius,min:0,max:60,onChanged:(v){setState(()=>radius=v);current?.configure(configure);}),
       Text('Active engine: $activeEngine / activations: $taps'),
-      const Text('F02 adds a bounded axial crown. F01 and original E03 remain for same-geometry comparison. C2 material and silhouette unchanged. High and medium share the optical profile; low/missing texture use fallback. E04 adds state motion.'),
+      const Text('F01 restored as default. F03 uses one radial cap from the exact rounded rectangle; F02 retained as rejected history. Optional lab-only contact shadow is outside capture and off by default. C2 material and silhouette unchanged. High and medium share the optical profile; low/missing texture use fallback. E04 adds state motion.'),
     ]);
   }
 }

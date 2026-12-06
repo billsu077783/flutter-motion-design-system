@@ -131,7 +131,11 @@ class FMLiquidRenderer implements FMComponentRenderer {
     for(var i=0;i<values.length;i++){shader.setFloat(i,values[i]);}
     if(local){
       shader.setFloat(18,_componentGeometry.legacyFlat?1.0:.32);
-      shader.setFloat(19,_componentGeometry.profile==FMLiquidComponentProfile.rounded?1.0:0.0);
+      shader.setFloat(19,switch(_componentGeometry.profile){
+        FMLiquidComponentProfile.radialDome=>2.0,
+        FMLiquidComponentProfile.rounded=>1.0,
+        _=>0.0,
+      });
     }
     shader.setImageSampler(0,scene);
     canvas.drawRect(Offset.zero&size,Paint()..shader=shader);
