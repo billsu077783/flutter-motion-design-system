@@ -7,6 +7,7 @@ import 'preview/lab_parameters.dart';
 import 'preview/lab_painter.dart';
 import 'preview/button_preview.dart';
 import 'preview/runtime_preview.dart';
+import 'preview/motion_lab.dart';
 import 'preview/preview_environment.dart';
 import 'preview/preview_shell.dart';
 const fmdsVersion = String.fromEnvironment('FMDS_VERSION', defaultValue: '0.2.0');
@@ -188,6 +189,7 @@ class FMDSIndex extends StatelessWidget {
     catalogTile(context,'SelectionDialog','Overlay / selection','PLANNED',null),
     catalogTile(context,'Navigation','Route transitions','PLANNED',null),
     section('03','Validation labs','ENGINEERING'),
+    catalogTile(context,'Motion Lab','Trajectories / retarget / frame scheduler / policy','LIVE',() => const FMMotionLab()),
     catalogTile(context,'Engine Runtime Lab','Scope / switching / atomic domain / rollback','VERIFIED',() => const FMRuntimePreview()),
     catalogTile(context,'Optical Surface','Glass reference / spring deformation','BASELINE',() => const RenderLab()),
     const SizedBox(height:24),const Text('FMDS / ENGINEERING PREVIEW',style:TextStyle(color:muted,fontSize:10,letterSpacing:1.5)),

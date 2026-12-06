@@ -1,0 +1,81 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:fmds/fmds.dart';
+
+void main() {
+  final physics = FMMotionPhysics(mass: 1, stiffness: 100, damping: 12);
+  const step = Duration(milliseconds: 100);
+  test('spring reversal preserves position and velocity', () {
+    final c = FMMotionController()..springTo(1, physics)..advance(step);
+    final before = c.sample;
+    expect(before.velocity, greaterThan(0));
+    c.springTo(-1, physics);
+    expect(c.sample.value, before.value);
+    expect(c.sample.velocity, before.velocity);
+    c.advance(const Duration(microseconds: 10));
+    expect((c.sample.value-before.value)/.00001, closeTo(before.velocity,.01));
+    c.advance(const Duration(seconds: 10));
+    expect(c.status, FMMotionStatus.completed);
+    expect(c.sample.value, -1);
+    expect(c.sample.velocity, 0);
+    expect(c.needsFrame, isFalse);
+  });
+  test('cross trajectory retarget preserves velocity and ends at rest', () {
+    final c = FMMotionController()..springTo(1,physics)..advance(step);
+    final before = c.sample;
+    c.curveTo(0, const Duration(seconds: 1));
+    expect(c.sample.velocity, before.velocity);
+    expect(c.sample.value, before.value);
+    c.advance(const Duration(microseconds: 10));
+    expect((c.sample.value-before.value)/.00001, closeTo(before.velocity,.01));
+    c.advance(step);
+    final curve = c.sample;
+    c.springTo(2,physics);
+    expect(c.sample.velocity, curve.velocity);
+    expect(c.sample.value, curve.value);
+    c.curveTo(3, step);
+    c.advance(step);
+    expect(c.sample.value, 3);
+    expect(c.sample.velocity, 0);
+    expect(c.status, FMMotionStatus.completed);
+  });
+  test('pause resume cancel snap and invalid requests', () {
+    final c = FMMotionController()..springTo(1,physics)..advance(step)..pause();
+    final before = c.sample;
+    c.advance(step);
+    expect(c.sample, same(before));
+    expect(c.elapsed, step);
+    expect(c.needsFrame, isFalse);
+    expect(() => c.curveTo(1, Duration.zero), throwsArgumentError);
+    expect(() => c.springTo(double.nan,physics), throwsArgumentError);
+    expect(() => c.advance(const Duration(microseconds: -1)), throwsArgumentError);
+    expect(c.status, FMMotionStatus.paused);
+    c.resume();
+    c.advance(step);
+    expect(c.elapsed, step+step);
+    final position = c.sample.value;
+    c.cancel();
+    c.advance(step);
+    expect(c.sample.value, position);
+    expect(c.sample.velocity, 0);
+    expect(c.status, FMMotionStatus.cancelled);
+    c.resume();
+    expect(c.needsFrame, isFalse);
+    c.snapTo(4);
+    expect(c.sample.value, 4);
+    expect(c.elapsed, Duration.zero);
+    expect(c.status, FMMotionStatus.idle);
+  });
+  test('paused retarget and frame partition before completion', () {
+    final a = FMMotionController()..springTo(1,physics)..advance(step)..pause();
+    final before = a.sample;
+    a.curveTo(2, const Duration(seconds: 1));
+    expect(a.sample.velocity, before.velocity);
+    expect(a.needsFrame, isTrue);
+    final b = FMMotionController()..springTo(1,physics)..advance(step)..curveTo(2,const Duration(seconds: 1));
+    a.advance(step);
+    a.advance(step);
+    b.advance(step+step);
+    expect(a.sample.value, closeTo(b.sample.value,1e-12));
+    expect(a.sample.velocity, closeTo(b.sample.velocity,1e-12));
+  });
+}
