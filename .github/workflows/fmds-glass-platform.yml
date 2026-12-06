@@ -1,0 +1,120 @@
+name: FMDS Glass Platform Validation
+on:
+  push:
+    branches: ['candidate/glass-m2-07']
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: glass-platform-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+jobs:
+  web-chrome:
+    if: github.event_name != 'pull_request' || github.head_ref == 'feature/v0.3.0-glass-production'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: '3.38.5'
+      - name: Verify frozen optics
+        run: python3 tools/check_glass_optics.py
+      - name: Run real Chrome integration test
+        working-directory: apps/render_lab
+        run: |
+          flutter pub get
+          chromedriver --version
+          chromedriver --port=4444 > "$RUNNER_TEMP/chromedriver.log" 2>&1 &
+          DRIVER_PID=$!
+          trap 'kill "$DRIVER_PID" 2>/dev/null || true' EXIT
+          for attempt in {1..30}; do
+            if curl -fsS http://localhost:4444/status >/dev/null; then break; fi
+            sleep 1
+          done
+          curl -fsS http://localhost:4444/status >/dev/null
+          flutter drive --driver=test_driver/integration_test.dart --target=integration_test/glass_platform_test.dart -d web-server --browser-name=chrome --headless
+      - name: Record validated revision
+        run: echo "Chrome smoke SHA $(git rev-parse HEAD)" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: glass-chromedriver-log
+          path: ${{ runner.temp }}/chromedriver.log
+          if-no-files-found: ignore
+  android-emulator:
+    if: github.event_name != 'pull_request' || github.head_ref == 'feature/v0.3.0-glass-production'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: '3.38.5'
+      - name: Prepare isolated Android host
+        run: bash tools/prepare_glass_platform_host.sh android
+      - name: Enable emulator KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Compile Android release APK
+        working-directory: apps/render_lab
+        run: flutter build apk --release
+      - name: Run Android emulator integration test
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          disable-animations: true
+          script: bash tools/run_glass_android_smoke.sh
+      - name: Upload Android diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: glass-android-diagnostics
+          path: ${{ runner.temp }}/glass-android/
+          if-no-files-found: ignore
+      - name: Record validated revision
+        run: echo "Android emulator smoke and release compile SHA $(git rev-parse HEAD)" >> "$GITHUB_STEP_SUMMARY"
+  ios-simulator:
+    if: github.event_name != 'pull_request' || github.head_ref == 'feature/v0.3.0-glass-production'
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: '3.38.5'
+      - name: Prepare isolated iOS host
+        run: bash tools/prepare_glass_platform_host.sh ios
+      - name: Run iOS simulator integration test
+        working-directory: apps/render_lab
+        run: |
+          DEVICE=$(xcrun simctl list devices available -j | python3 -c 'import json,sys; d=json.load(sys.stdin)["devices"]; print(next(x["udid"] for runtime,devices in reversed(list(d.items())) if "iOS" in runtime for x in devices if x.get("isAvailable") and x["name"].startswith("iPhone")))')
+          xcrun simctl boot "$DEVICE" || xcrun simctl list devices booted | grep -F "$DEVICE"
+          xcrun simctl bootstatus "$DEVICE" -b
+          flutter test integration_test/glass_platform_test.dart -d "$DEVICE"
+      - name: Compile unsigned iOS release
+        working-directory: apps/render_lab
+        run: flutter build ios --release --no-codesign
+      - name: Record validated revision
+        run: echo "iOS simulator smoke and unsigned release compile SHA $(git rev-parse HEAD)" >> "$GITHUB_STEP_SUMMARY"

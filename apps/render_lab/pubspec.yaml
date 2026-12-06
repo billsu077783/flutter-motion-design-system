@@ -1,6 +1,6 @@
 name: fmds_render_lab
 publish_to: none
-version: 0.3.0+44
+version: 0.3.0+46
 environment:
   sdk: '>=3.6.0 <4.0.0'
 dependencies:
@@ -11,6 +11,8 @@ dependencies:
   web: ^1.1.0
 dev_dependencies:
   flutter_test:
+    sdk: flutter
+  integration_test:
     sdk: flutter
 flutter:
   uses-material-design: true

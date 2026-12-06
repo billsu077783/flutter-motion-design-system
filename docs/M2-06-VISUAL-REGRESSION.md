@@ -1,3 +1,6 @@
 # M2-06 — Automated visual regression
 
 M2-05 accepted by user at 9ba10d69932c717466c593592012ffd10575debc (preflight 47588280874, CI 47588988389, Pages 47588988401). Preserve v0.4.11 optics. Add deterministic pixel-property and exact same-run round-trip regression matrix to existing Flutter tests, for wide/baseline/square/tall, light/dark resource swaps, disabled/pressed, high-medium-low-high, detach/reattach. No new golden PNGs generated from unverified outputs. Frozen optical source guard checks canonical Git blob hashes of package shader and material coefficients from accepted revision. Run guard in full preflight; test matrix runs in standard Flutter test. This catches source drift and resource/state restoration regressions, not arbitrary cross-device raster drift or transient web presentation defects. Native platform and browser-specific checks remain M2-07. No shader changes or new UI behavior. Candidate CI and formal validation required; no additional manual visual gate if automated tests pass and no runtime/UI code changes, unless user requests one or regression discovered.
+
+
+M2-06 engineering gate passed at 837f6ff; formal CI 47599113309 and Pages 47599113336 successful. No additional manual visual gate. M2-07 follows.

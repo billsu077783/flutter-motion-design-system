@@ -109,6 +109,7 @@ class _FMButtonPreviewState extends State<FMButtonPreview> with TickerProviderSt
   FMComponentRuntime? runtime;
   ui.Image? background;
   String? error;
+  String resourceStage = 'idle';
   int taps = 0;
   bool enabled = true, reduced = false, dark = false, loading = false;
   FMSceneTextures? textures;
@@ -121,7 +122,7 @@ class _FMButtonPreviewState extends State<FMButtonPreview> with TickerProviderSt
 
   Future<void> load({bool? theme}) async {
     if (loading) return;
-    setState(() { loading = true; error = null; });
+    setState(() { loading = true; error = null; resourceStage = 'shader'; });
     final mode = theme ?? dark;
     final ratio = viewportRatio;
     ui.Image? scene, aligned, soft, environment;
@@ -129,6 +130,7 @@ class _FMButtonPreviewState extends State<FMButtonPreview> with TickerProviderSt
     try {
       await engine.initialize();
       if (!mounted) return;
+      resourceStage = 'scene image';
       final recorder = ui.PictureRecorder();
       final canvas = Canvas(recorder)..scale(3.2);
       final colors = mode ? const [Color(0xff44374d), Color(0xff304967), Color(0xff4d4668), Color(0xff325b60)] : const [Color(0xffe6b9ae), Color(0xff829fc9), Color(0xffc4b5e4), Color(0xff85bdb8)];
@@ -141,11 +143,14 @@ class _FMButtonPreviewState extends State<FMButtonPreview> with TickerProviderSt
       try { scene = await picture.toImage(1024, 640); } finally { picture.dispose(); }
       final sourceSize=Size(scene.width.toDouble(),scene.height.toDouble());
       final sourceRect=fmGlassCoverSource(sourceSize,ratio);
+      resourceStage = 'aligned scene';
       aligned=sourceRect==(Offset.zero & sourceSize)
         ? scene.clone()
         : await fmCropScene(scene,sourceRect,sourceRect.width.round(),sourceRect.height.round());
+      resourceStage = 'blur texture';
       soft = await fmBlurTexture(aligned, blurSigma * aligned.width / 320);
       // The studio environment is theme-independent; reuse the existing image.
+      resourceStage = 'environment texture';
       environment = textures?.environment.clone() ?? await fmMakeEnvironment();
       if (!mounted) return;
       final sceneImage = scene;
@@ -153,12 +158,14 @@ class _FMButtonPreviewState extends State<FMButtonPreview> with TickerProviderSt
       final environmentImage = environment;
       final previousTextures = textures;
       final previousBackground = background;
+      resourceStage = 'texture ownership';
       final owned = FMSceneTextures(aligned, softImage, environmentImage);
       final previousDark = dark;
       // Commit the theme and matching cropped textures in the same synchronous turn.
       dark = mode;
       textures = owned;
       try {
+        resourceStage = 'runtime binding';
         if (runtime == null) {
           next = FMComponentRuntime(kind: FMComponentKind.button, engine: engine, vsync: this,
             configureRenderer: (renderer) {
@@ -178,6 +185,7 @@ class _FMButtonPreviewState extends State<FMButtonPreview> with TickerProviderSt
       }
       setState(() {
         runtime = next ?? runtime;
+        resourceStage = 'ready';
         background = sceneImage.clone();
         liveBackdrop = false;
       });
@@ -187,8 +195,9 @@ class _FMButtonPreviewState extends State<FMButtonPreview> with TickerProviderSt
         previousBackground?.dispose();
         previousTextures?.dispose();
       });
-    } catch (e) {
-      if (mounted) setState(() => error = e.toString());
+    } catch (e, stack) {
+      debugPrint('GLASS INIT ERROR [$resourceStage]: $e\n$stack');
+      if (mounted) setState(() => error = '[$resourceStage] $e');
     } finally {
       next?.dispose();
       scene?.dispose();
@@ -266,7 +275,7 @@ class _FMButtonPreviewState extends State<FMButtonPreview> with TickerProviderSt
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             const Text('Button / spring feedback', style: TextStyle(fontSize: 13)),
             const SizedBox(height: 4),
-            if (error != null) Text(error!) else if (runtime == null) const LinearProgressIndicator()
+            if (error != null) Text(error!, key: const ValueKey('glass-resource-error')) else if (runtime == null) const LinearProgressIndicator(key: ValueKey('glass-resource-loading'))
             else AspectRatio(aspectRatio: viewportRatio, child: ClipRRect(borderRadius: BorderRadius.circular(8),
               child: Stack(fit: StackFit.expand, children: [
                 RepaintBoundary(key: backdropKey, child: RawImage(image: background, fit: BoxFit.cover)),
@@ -276,7 +285,7 @@ class _FMButtonPreviewState extends State<FMButtonPreview> with TickerProviderSt
                     if (autoBackdrop) refresh.invalidate();
                   }
                   final viewport = constraints.biggest;
-                  return FMGlassButtonLayout(runtime: runtime!,
+                  return FMGlassButtonLayout(key: const ValueKey('glass-live-layout'), runtime: runtime!,
                   componentSize: Size(viewport.width * 248 * widthFactor / 320,
                     viewport.height * 66 * heightFactor / 200),
                   cornerRadius: viewport.width * 28.8 * radiusFactor / 320,
