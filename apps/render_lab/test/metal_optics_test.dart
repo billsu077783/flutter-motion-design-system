@@ -3,7 +3,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fmds_render_lab/preview/metal_preview.dart';
 
-Future<List<int>> pixels(FMMetalPainter painter) async {
+Future<List<int>> pixels(CustomPainter painter) async {
   final recorder=ui.PictureRecorder();
   painter.paint(Canvas(recorder),const Size(160,100));
   final picture=recorder.endRecording();
