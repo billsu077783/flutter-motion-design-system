@@ -28,4 +28,24 @@ void main() {
     expect(curve.isComplete(const Duration(seconds: 2)), isTrue);
     expect(() => curve.sample(const Duration(milliseconds: -1)), throwsArgumentError);
   });
+  test('linear curve has constant velocity until terminal rest', () {
+    final curve=FMCurveTrajectory(from:2,to:-4,
+      duration:const Duration(seconds:2),curve:FMMotionCurve.linear);
+    expect(curve.sample(Duration.zero).value,2);
+    expect(curve.sample(Duration.zero).velocity,-3);
+    expect(curve.sample(const Duration(seconds:1)).value,-1);
+    expect(curve.sample(const Duration(seconds:1)).velocity,-3);
+    expect(curve.sample(const Duration(seconds:2)).value,-4);
+    expect(curve.sample(const Duration(seconds:2)).velocity,0);
+  });
+  test('undamped spring is intentionally non-settling away from equilibrium', () {
+    final spring=FMSpringTrajectory(initial:FMMotionSample(value:0,velocity:0),
+      target:1,physics:FMMotionPhysics(mass:1,stiffness:100,damping:0));
+    expect(spring.isComplete(const Duration(seconds:10)),isFalse);
+    expect(spring.isComplete(const Duration(seconds:100)),isFalse);
+    final atRest=FMSpringTrajectory(initial:FMMotionSample(value:1,velocity:0),
+      target:1,physics:FMMotionPhysics(mass:1,stiffness:100,damping:0));
+    expect(atRest.isComplete(Duration.zero),isTrue);
+  });
+
 }

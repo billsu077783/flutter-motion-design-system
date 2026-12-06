@@ -8,3 +8,6 @@ Manual acceptance: navigate Validation labs > Motion Lab; both trajectories; rep
 
 
 A06 formal CI 47586736362 and Pages 47586736329 passed. User rejected visual coverage: numerical tracks are not enough to assess component motion. A06-F01 adds real interactive component previews; do not mark A06 accepted.
+
+
+A06-F02 user visual acceptance confirmed. See D03-A06-ACCEPTANCE.md.

@@ -175,4 +175,40 @@ void main() {
     expect(a.status, FMMotionStatus.completed);
     expect(flutterScheduler.hasPendingFrame, isFalse);
   });
+  test('disposing scheduler inside frame callback cancels all motions', () {
+    scheduler.dispose();
+    scheduler = FMMotionScheduler(frameSource: source,
+      onFrame: () => scheduler.dispose());
+    final a = scheduler.createMotion()..curveTo(1, duration);
+    final b = scheduler.createMotion()..curveTo(2, duration);
+    source.pump(0);
+    source.pump(25);
+    expect(scheduler.isDisposed,isTrue);
+    expect(a.isAttached,isFalse);
+    expect(b.isAttached,isFalse);
+    expect(a.status,FMMotionStatus.cancelled);
+    expect(b.status,FMMotionStatus.cancelled);
+    expect(source.callbacks,isEmpty);
+  });
+
+  test('detaching one motion during callback preserves the other timeline', () {
+    scheduler.dispose();
+    late FMScheduledMotion a;
+    var calls=0;
+    scheduler=FMMotionScheduler(frameSource:source,onFrame:(){
+      if(++calls==1)a.detach();
+    });
+    a=scheduler.createMotion()..curveTo(1,duration);
+    final b=scheduler.createMotion()..curveTo(2,duration);
+    source.pump(0);
+    source.pump(25);
+    expect(a.isAttached,isFalse);
+    expect(b.elapsed,const Duration(milliseconds:25));
+    expect(source.callbacks.length,1);
+    source.pump(100);
+    expect(b.sample.value,2);
+    expect(b.status,FMMotionStatus.completed);
+    expect(source.callbacks,isEmpty);
+  });
+
 }
