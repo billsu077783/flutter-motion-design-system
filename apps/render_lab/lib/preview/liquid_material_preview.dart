@@ -4,6 +4,7 @@ import 'preview_shell.dart';
 import 'liquid_material.dart';
 import 'liquid_material_painter.dart';
 import 'liquid_preview.dart';
+import 'liquid_optics_preview.dart';
 
 class FMLiquidMaterialPreview extends StatefulWidget {
   const FMLiquidMaterialPreview({super.key});
@@ -52,6 +53,10 @@ class _FMLiquidMaterialPreviewState extends State<FMLiquidMaterialPreview> {
     subtitle: 'D06-E02 / MATERIAL MODEL & PRESETS',
     back: TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('< INDEX')),
     children: [
+      FilledButton(onPressed:()=>Navigator.of(context).push(MaterialPageRoute<void>(
+        builder:(_)=>const FMLiquidOpticsPreview())),
+        child:const Text('Open live Liquid Optics / A-B comparison')),
+      const SizedBox(height:12),
       if (error != null) Text(error!) else if (shader == null) const LinearProgressIndicator()
       else surface(FMLiquidMaterialPainter(shader!,distance,blend,radius,dark,material)),
       if (compare && baseline != null) ...[const Text('E01 / Frozen reference'), surface(FMLiquidPainter(baseline!,distance,blend,radius,dark))],

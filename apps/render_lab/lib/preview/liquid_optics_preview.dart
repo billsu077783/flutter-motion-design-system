@@ -1,0 +1,159 @@
+import 'dart:ui' as ui;
+import 'package:flutter/material.dart';
+import 'preview_shell.dart';
+
+enum FMLiquidOpticsPreset { water, gel, amber }
+
+class FMLiquidOpticsPainter extends CustomPainter {
+  const FMLiquidOpticsPainter(this.shader,this.scene,{
+    required this.route, required this.distance, required this.blend,
+    required this.radius, required this.height, required this.ior,
+    required this.roughness, required this.refraction, required this.specular,
+    required this.absorption, required this.shape,
+  });
+  final ui.FragmentShader shader;
+  final ui.Image scene;
+  final double route,distance,blend,radius,height,ior,roughness,refraction,specular,shape;
+  final (double,double,double) absorption;
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (size.isEmpty) return;
+    final values=<double>[size.width,size.height,distance,blend,radius,height,ior,
+      roughness,refraction,specular,absorption.$1,absorption.$2,absorption.$3,route,shape];
+    for (var i=0;i<values.length;i++) { shader.setFloat(i,values[i]); }
+    shader.setImageSampler(0,scene);
+    canvas.drawRect(Offset.zero & size,Paint()..shader=shader);
+  }
+  @override
+  bool shouldRepaint(covariant FMLiquidOpticsPainter oldDelegate)=>true;
+}
+
+/// Real sampled texture, generated locally by Canvas; no illustrative assets.
+Future<ui.Image> fmLiquidOpticsScene({required bool dark, required bool grid}) async {
+  const size=Size(640,400);
+  final recorder=ui.PictureRecorder();
+  final canvas=Canvas(recorder);
+  final rect=Offset.zero & size;
+  canvas.drawRect(rect,Paint()..shader=ui.Gradient.linear(
+    const Offset(0,400),const Offset(640,0),
+    dark ? [const Color(0xff536b8e),const Color(0xff151d2b)] :
+      [const Color(0xffe3ecf8),const Color(0xff687f9e)]));
+  if (grid) {
+    final paint=Paint()..strokeWidth=2..color=dark?const Color(0xff849ab5):const Color(0xff435d7b);
+    for(var x=0;x<640;x+=32) {
+      canvas.drawLine(Offset(x.toDouble(),0),Offset(x.toDouble(),400),paint);
+    }
+    for(var y=0;y<400;y+=32) {
+      canvas.drawLine(Offset(0,y.toDouble()),Offset(640,y.toDouble()),paint);
+    }
+    canvas.drawCircle(const Offset(210,180),45,Paint()..color=const Color(0xffe9b36d));
+    canvas.drawCircle(const Offset(440,235),38,Paint()..color=const Color(0xff5bd0b5));
+  }
+  final picture=recorder.endRecording();
+  try {return await picture.toImage(640,400);} finally {picture.dispose();}
+}
+
+class FMLiquidOpticsPreview extends StatefulWidget {
+  const FMLiquidOpticsPreview({super.key});
+  @override
+  State<FMLiquidOpticsPreview> createState()=>_FMLiquidOpticsPreviewState();
+}
+class _FMLiquidOpticsPreviewState extends State<FMLiquidOpticsPreview> {
+  ui.FragmentShader? a,b;
+  final scenes=<ui.Image>[];
+  String? error;
+  bool dark=false,grid=false,organic=true;
+  double distance=.34,blend=.17,radius=.23,height=.12,ior=1.333,roughness=.08,
+    refraction=1,specular=1;
+  (double,double,double) absorption=(.025,.012,.006);
+  FMLiquidOpticsPreset preset=FMLiquidOpticsPreset.water;
+  @override
+  void initState(){super.initState();load();}
+  Future<void> load() async {
+    final images=<ui.Image>[];
+    ui.FragmentShader? first,second;
+    try {
+      final program=await ui.FragmentProgram.fromAsset('shaders/liquid_optics.frag');
+      for(final d in [false,true]) {
+        for(final g in [false,true]) {
+          images.add(await fmLiquidOpticsScene(dark:d,grid:g));
+        }
+      }
+      if(!mounted)return;
+      first=program.fragmentShader(); second=program.fragmentShader();
+      setState((){a=first;b=second;scenes.addAll(images);});
+      images.clear(); first=null;second=null;
+    } catch(e){if(mounted)setState(()=>error=e.toString());}
+    finally {first?.dispose();second?.dispose();for(final image in images){image.dispose();}}
+  }
+  @override
+  void dispose(){a?.dispose();b?.dispose();for(final image in scenes){image.dispose();}super.dispose();}
+  void selectPreset(FMLiquidOpticsPreset value) {
+    setState((){
+      preset=value;
+      switch(value){
+        case FMLiquidOpticsPreset.water:
+          height=.12;ior=1.333;roughness=.08;absorption=(.025,.012,.006);
+          break;
+        case FMLiquidOpticsPreset.gel:
+          height=.24;ior=1.42;roughness=.12;absorption=(1.65,.40,.045);
+          break;
+        case FMLiquidOpticsPreset.amber:
+          height=.19;ior=1.46;roughness=.05;absorption=(.035,.55,2.6);
+          break;
+      }
+      refraction=1;specular=1;
+    });
+  }
+  Widget slider(String label,double value,double min,double max,ValueChanged<double> change)=>
+    Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+      Text('$label / ${value.toStringAsFixed(2)}'),
+      Slider(value:value,min:min,max:max,onChanged:change),
+    ]);
+  Widget sample(String title,ui.FragmentShader shader,double route)=>Column(
+    crossAxisAlignment:CrossAxisAlignment.start,children:[
+      Text(title),const SizedBox(height:8),
+      AspectRatio(aspectRatio:1.6,child:CustomPaint(painter:FMLiquidOpticsPainter(
+        shader,scenes[(dark?2:0)+(grid?1:0)],route:route,distance:distance,blend:blend,
+        radius:radius,height:height,ior:ior,roughness:roughness,refraction:refraction,
+        specular:specular,absorption:absorption,shape:organic?1:0))),
+    ]);
+  @override
+  Widget build(BuildContext context)=>FMPreviewShell(
+    section:'01 / MATERIAL ENGINE',title:'Liquid Optics',
+    subtitle:'D06-E02-B / LIVE RENDER ROUTE COMPARISON',
+    back:TextButton(onPressed:()=>Navigator.of(context).pop(),child:const Text('< BACK')),
+    children:[
+      if(error!=null) Text(error!) else if(a==null||b==null) const LinearProgressIndicator()
+      else LayoutBuilder(builder:(context,c){
+        final first=sample('A / Height-field refraction',a!,0);
+        final second=sample('B / Dual-interface approximation',b!,1);
+        return c.maxWidth>=680?Row(crossAxisAlignment:CrossAxisAlignment.start,children:[
+          Expanded(child:first),const SizedBox(width:12),Expanded(child:second),
+        ]):Column(children:[first,const SizedBox(height:16),second]);
+      }),
+      const SizedBox(height:12),
+      Wrap(spacing:8,runSpacing:8,children:[
+        for(final value in FMLiquidOpticsPreset.values)
+          ChoiceChip(label:Text(value.name),selected:preset==value,onSelected:(_)=>selectPreset(value)),
+        FilterChip(label:const Text('Grid scene'),selected:grid,onSelected:(v)=>setState(()=>grid=v)),
+        FilterChip(label:const Text('Dark scene'),selected:dark,onSelected:(v)=>setState(()=>dark=v)),
+        FilterChip(label:const Text('Organic shape'),selected:organic,onSelected:(v)=>setState(()=>organic=v)),
+        OutlinedButton(onPressed:()=>setState(()=>distance=.12),child:const Text('Merge')),
+        OutlinedButton(onPressed:()=>setState((){distance=.75;organic=false;}),child:const Text('Separate')),
+        OutlinedButton(onPressed:(){selectPreset(FMLiquidOpticsPreset.water);setState((){
+          distance=.34;blend=.17;radius=.23;dark=false;grid=false;organic=true;
+        });},child:const Text('Reset')),
+      ]),
+      const SizedBox(height:12),
+      slider('Separation',distance,0,.85,(v)=>setState(()=>distance=v)),
+      slider('Blend',blend,.005,.3,(v)=>setState(()=>blend=v)),
+      slider('Radius',radius,.1,.25,(v)=>setState(()=>radius=v)),
+      slider('Surface height',height,.025,.30,(v)=>setState(()=>height=v)),
+      slider('IOR',ior,1.01,1.7,(v)=>setState(()=>ior=v)),
+      slider('Roughness',roughness,.02,.65,(v)=>setState(()=>roughness=v)),
+      slider('Refraction',refraction,0,2,(v)=>setState(()=>refraction=v)),
+      slider('Specular / reflection',specular,0,2,(v)=>setState(()=>specular=v)),
+      const Text('Same geometry, backdrop and material for both live shaders. A uses one-interface height field; B approximates entry and exit with thickness absorption. Experimental optics, not path tracing, real caustics or fluid simulation.'),
+    ]);
+}
