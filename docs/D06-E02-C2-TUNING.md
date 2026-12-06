@@ -1,0 +1,10 @@
+# D06-E02-C2 — Interior liquid optical tuning
+
+User reviewed actual deployed C Water/Gel/Amber screenshots and confirmed a qualitative leap: edge highlights excellent and liquid feel passes the minimum bar. User requested further tuning on C baseline. Freeze C source, original default preset values and geometry at exact commit c8bbaf561fe3188b15b60a30fe4da1eed4399b90 (full preflight 47587362194, PR CI 47587772045, Pages 47587772052). This is the accepted optical reference, not final Liquid 1.0 or production acceptance.
+
+C2 is a separate shader asset using C's original geometry, normal field, edge and contact optics; the first .024 viewport-height units inside the silhouette have zero tuning weight, with a smooth interior transition to .085. Three C2-only controls: optical depth (variable absorption path and modest broad transmitted-light shaping), rounded interior highlights (softened angular studio panels), internal refraction path (bounded extra displacement using real sampled scene, no displacement with refraction off). All zeros reproduce C within rounding. Shared geometry, scene, IOR, roughness, presets and basic controls compare C/C2 simultaneously; A/B remain optional. The default C2 controls (.65,.65,.70) are provisional artistic values. No generated images, full ray tracing, actual caustics, fluid dynamics or native platform certification. Shader remains Flutter CustomPainter / dart:ui FragmentShader.
+
+Automated tests: original route behavior, neutral C2 vs C pixel parity tolerance 2, tuned response to refraction and specular toggles, unchanged exterior and repeatability. Manual: verify edge highlights remain at C quality for all presets, interior more transparent and layered, highlights less angular, grid scene shows stronger realistic distortion without clipping artifacts, both themes, neutral reset. Candidate CI and actual visual acceptance pending. E03 remains gated by final optics selection.
+
+
+User reviewed deployed C2: liquid feel improved over C. Pause material tuning; preserve both for C3 background comparison. See D06-E02-C3-BACKGROUNDS.md.

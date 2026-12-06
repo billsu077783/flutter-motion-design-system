@@ -1,0 +1,114 @@
+#include <flutter/runtime_effect.glsl>
+uniform vec2 uSize;
+uniform float uDistance;
+uniform float uBlend;
+uniform float uRadius;
+uniform float uHeight;
+uniform float uIor;
+uniform float uRoughness;
+uniform float uRefraction;
+uniform float uSpecular;
+uniform vec3 uAbsorption;
+uniform float uRoute;
+uniform float uShape;
+uniform sampler2D uScene;
+out vec4 fragColor;
+
+float joinField(float a,float b) {
+  float k=max(uBlend,.001);
+  float h=clamp(.5+.5*(b-a)/k,0.,1.);
+  return mix(b,a,h)-k*h*(1.-h);
+}
+float field(vec2 p) {
+  float a=length(p-vec2(-uDistance*.5,0.))-uRadius;
+  float b=length(p-vec2(uDistance*.5,0.))-uRadius;
+  float d=joinField(a,b);
+  if(uShape>.5) d=joinField(d,length(p-vec2(.08,-uRadius*.75))-uRadius*.72);
+  return d;
+}
+// C: steep but bounded contact curvature, high contrast angular studio,
+// two-interface transmission with an explicit exit-reflection budget.
+float heightAt(vec2 p) {
+  float depth=max(0.,-field(p))/max(.001,uRadius);
+  float t=1.-exp(-2.1*depth);
+  return uHeight*(sqrt(.006+1.994*t-t*t)-sqrt(.006))/(1.-sqrt(.006));
+}
+vec3 scene(vec2 uv) {
+  return pow(max(texture(uScene,clamp(uv,vec2(.001),vec2(.999))).rgb,vec3(0.)),vec3(2.2));
+}
+float panel(vec2 p,vec2 center,vec2 extent,float softness) {
+  vec2 q=abs(p-center)-extent;
+  float d=length(max(q,0.))+min(max(q.x,q.y),0.);
+  return 1.-smoothstep(-softness,softness,d);
+}
+vec3 studio(vec3 r) {
+  // Directional environment, including a dark horizon and two bright panels.
+  // The z coordinate distinguishes the steep outer edge from the top face.
+  vec2 uv=r.xy/(1.+abs(r.z)*.40);
+  float a=mix(.009,.105,uRoughness);
+  float sky=smoothstep(-.15,.45,-r.y);
+  vec3 color=mix(vec3(.008,.013,.025),vec3(.50,.68,.96),sky);
+  color*=mix(.26,1.,smoothstep(-.85,.3,r.z));
+  float key=panel(uv,vec2(-.20,-.38),vec2(.38,.105),a);
+  float fill=panel(uv,vec2(.08,.60),vec2(.48,.075),a*.7);
+  return color+vec3(8.8,9.3,10.)*key+vec3(3.2,4.5,6.4)*fill;
+}
+float fresnel(float cosine,float ior) {
+  float f0=pow((ior-1.)/(ior+1.),2.);
+  return f0+(1.-f0)*pow(1.-clamp(cosine,0.,1.),5.);
+}
+void main() {
+  vec2 uv=FlutterFragCoord().xy/uSize;
+  vec2 p=(FlutterFragCoord().xy-uSize*.5)/uSize.y;
+  float d=field(p), aa=1.15/uSize.y;
+  float alpha=1.-smoothstep(-aa,aa,d);
+  vec3 bg=scene(uv);
+  // Contact shadow is a screen-space approximation, not a computed caustic.
+  float shadow=exp(-max(0.,field(p-vec2(.009,.026)))*62.)*.30;
+  bg*=1.-shadow*(1.-alpha);
+  if(alpha<=.0001) {
+    fragColor=vec4(pow(clamp(bg,0.,1.),vec3(1./2.2)),1.);
+    return;
+  }
+  float e=max(.003,1.25/uSize.y);
+  float z=heightAt(p);
+  // Wider central differences reduce the discontinuity at the fusion neck.
+  vec2 g=vec2(heightAt(p+vec2(e,0.))-heightAt(p-vec2(e,0.)),
+              heightAt(p+vec2(0.,e))-heightAt(p-vec2(0.,e)))/(2.*e);
+  vec3 n=normalize(vec3(-g,1.)), v=vec3(0.,0.,1.);
+  vec3 ray=refract(-v,n,1./uIor);
+  float thickness=max(.006,z);
+  float path=thickness/max(.18,abs(ray.z));
+  vec3 exitRay=refract(ray,vec3(0.,0.,1.),uIor);
+  bool tir=dot(exitRay,exitRay)<.00001;
+  vec2 bend=ray.xy/max(.18,abs(ray.z))*thickness;
+  if(!tir) bend+=exitRay.xy/max(.18,abs(exitRay.z))*.055;
+  vec2 offset=bend*vec2(uSize.y/uSize.x,1.)*uRefraction;
+  vec3 absorb=exp(-uAbsorption*path*7.0);
+  vec3 through=scene(uv+offset)*absorb;
+  float fTop=fresnel(n.z,uIor);
+  float fExit=tir?1.:fresnel(abs(ray.z),uIor);
+  float topWeight=clamp(fTop*uSpecular,0.,1.);
+  float bottomWeight=clamp(fExit*uSpecular,0.,1.);
+  vec3 topReflection=studio(reflect(-v,n));
+  vec3 bottomReflection=studio(reflect(ray,vec3(0.,0.,1.)))*absorb;
+  // A bounded artistic contact belt strengthens the dark optical boundary.
+  // It uses normal slope, depth and directional light, not a flat outline.
+  float slope=length(n.xy);
+  float contact=exp(-max(0.,-d)*55.)*smoothstep(.40,.93,slope);
+  float lower=smoothstep(-.45,.65,n.y);
+  float belt=clamp(contact*(.16+.46*lower)*uSpecular,0.,.72);
+  vec3 result=mix(through,bottomReflection,bottomWeight);
+  result=mix(result,topReflection,topWeight);
+  result*=1.-belt;
+  // Secondary return glint, an explicit artistic approximation rather than
+  // an internal-bounce solver. Keep it directional and narrow.
+  float depth=max(-d,0.);
+  float band=exp(-pow((depth-.010)/(.004+uRoughness*.014),2.));
+  float side=pow(max(dot(n.xy,normalize(vec2(.24,1.))),0.),2.);
+  result+=vec3(.46,.68,.94)*band*side*slope*uSpecular*.65;
+  // uRoute remains the same uniform ABI as the original A/B painter.
+  result=mix(through,result,clamp(uRoute-1.,0.,1.));
+  vec3 outColor=mix(bg,result,alpha);
+  fragColor=vec4(pow(clamp(outColor,0.,1.),vec3(1./2.2)),1.);
+}
