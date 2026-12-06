@@ -2,6 +2,8 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'preview_shell.dart';
 import 'liquid_comparison_scene.dart';
+import 'package:fmds/fmds.dart';
+import 'liquid_runtime_sample.dart';
 
 enum FMLiquidOpticsPreset { water, gel, amber }
 
@@ -69,6 +71,7 @@ class FMLiquidOpticsPreview extends StatefulWidget {
 class _FMLiquidOpticsPreviewState extends State<FMLiquidOpticsPreview> {
   ui.FragmentShader? a,b,c,tuned;
   bool showB=false;
+  bool showRuntime=true;
   double bodyDepth=.65,softHighlight=.65,internalBend=.70;
   bool showA=false;
   final scenes=<FMLiquidScene,ui.Image>{};
@@ -139,7 +142,7 @@ class _FMLiquidOpticsPreviewState extends State<FMLiquidOpticsPreview> {
   @override
   Widget build(BuildContext context)=>FMPreviewShell(
     section:'01 / MATERIAL ENGINE',title:'Liquid Optics',
-    subtitle:'D06-E02-C3 / BACKGROUND COMPARISON',
+    subtitle:'D06-E03-01 / PACKAGE ENGINE PARITY',
     back:TextButton(onPressed:()=>Navigator.of(context).pop(),child:const Text('< BACK')),
     children:[
       const Text('BACKGROUND / SAME SCENE FOR ALL ROUTES'),
@@ -161,13 +164,23 @@ class _FMLiquidOpticsPreviewState extends State<FMLiquidOpticsPreview> {
           Expanded(child:third),const SizedBox(width:12),Expanded(child:fourth),
         ]):Column(children:[third,const SizedBox(height:16),fourth]);
         return Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-          comparison,if(showB)...[const SizedBox(height:16),second],if(showA)...[const SizedBox(height:16),first],
+          comparison,
+          if(showRuntime)...[
+            const SizedBox(height:16),
+            FMLiquidRuntimeSample(scene:scenes[selectedScene]!,
+              material:FMLiquidMaterial(height:height,ior:ior,roughness:roughness,
+                refraction:refraction,specular:specular,absorption:absorption,
+                bodyDepth:bodyDepth,softHighlight:softHighlight,internalBend:internalBend),
+              geometry:FMLiquidGeometry(distance:distance,blend:blend,radius:radius,organic:organic)),
+          ],
+          if(showB)...[const SizedBox(height:16),second],if(showA)...[const SizedBox(height:16),first],
         ]);
       }),
       const SizedBox(height:12),
       Wrap(spacing:8,runSpacing:8,children:[
         for(final value in FMLiquidOpticsPreset.values)
           ChoiceChip(label:Text(value.name),selected:preset==value,onSelected:(_)=>selectPreset(value)),
+        FilterChip(label:const Text('Show package runtime'),selected:showRuntime,onSelected:(v)=>setState(()=>showRuntime=v)),
         FilterChip(label:const Text('Show original B'),selected:showB,onSelected:(v)=>setState(()=>showB=v)),
         FilterChip(label:const Text('Show original A'),selected:showA,onSelected:(v)=>setState(()=>showA=v)),
         FilterChip(label:const Text('Organic shape'),selected:organic,onSelected:(v)=>setState(()=>organic=v)),
@@ -176,7 +189,7 @@ class _FMLiquidOpticsPreviewState extends State<FMLiquidOpticsPreview> {
         OutlinedButton(onPressed:()=>setState((){distance=.34;blend=.17;radius=.23;organic=true;}),child:const Text('Previous geometry')),
         OutlinedButton(onPressed:()=>setState((){distance=.75;organic=false;}),child:const Text('Separate')),
         OutlinedButton(onPressed:(){selectPreset(FMLiquidOpticsPreset.water);setState((){
-          distance=.43;blend=.13;radius=.20;selectedScene=FMLiquidScene.studio;organic=true;showA=false;showB=false;bodyDepth=.65;softHighlight=.65;internalBend=.70;
+          distance=.43;blend=.13;radius=.20;selectedScene=FMLiquidScene.studio;organic=true;showA=false;showB=false;showRuntime=true;bodyDepth=.65;softHighlight=.65;internalBend=.70;
         });},child:const Text('Reset')),
       ]),
       const SizedBox(height:12),

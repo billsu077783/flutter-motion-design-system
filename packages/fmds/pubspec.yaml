@@ -12,3 +12,4 @@ dev_dependencies:
 flutter:
   shaders:
     - shaders/component_glass.frag
+    - shaders/liquid_c2.frag

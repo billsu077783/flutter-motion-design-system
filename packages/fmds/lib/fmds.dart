@@ -11,3 +11,5 @@ export 'src/spring.dart';
 export 'src/engine_binding.dart';
 
 export 'src/engine_domain_scope.dart';
+export 'src/liquid_engine.dart';
+export 'src/liquid_material.dart';
