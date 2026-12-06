@@ -2,6 +2,7 @@ import 'dart:ui' as ui;
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'preview_environment.dart';
+import 'glass_cover_source.dart';
 import 'preview_shell.dart';
 import 'parameter_inspector.dart';
 import 'preview_style.dart';
@@ -118,11 +119,12 @@ class _FMButtonPreviewState extends State<FMButtonPreview> with TickerProviderSt
     load();
   }
 
-  Future<void> load() async {
+  Future<void> load({bool? theme}) async {
     if (loading) return;
     setState(() { loading = true; error = null; });
-    final mode = dark;
-    ui.Image? scene, soft, environment;
+    final mode = theme ?? dark;
+    final ratio = viewportRatio;
+    ui.Image? scene, aligned, soft, environment;
     FMComponentRuntime? next;
     try {
       await engine.initialize();
@@ -137,7 +139,12 @@ class _FMButtonPreviewState extends State<FMButtonPreview> with TickerProviderSt
       canvas.drawCircle(const Offset(221.875, 118.75), 51.25, Paint()..color = Color(mode ? 0xffd8a56d : 0xfff4dfaf));
       final picture = recorder.endRecording();
       try { scene = await picture.toImage(1024, 640); } finally { picture.dispose(); }
-      soft = await fmBlurTexture(scene, blurSigma * 3.2);
+      final sourceSize=Size(scene.width.toDouble(),scene.height.toDouble());
+      final sourceRect=fmGlassCoverSource(sourceSize,ratio);
+      aligned=sourceRect==(Offset.zero & sourceSize)
+        ? scene.clone()
+        : await fmCropScene(scene,sourceRect,sourceRect.width.round(),sourceRect.height.round());
+      soft = await fmBlurTexture(aligned, blurSigma * aligned.width / 320);
       environment = await fmMakeEnvironment();
       if (!mounted) return;
       final sceneImage = scene;
@@ -145,7 +152,10 @@ class _FMButtonPreviewState extends State<FMButtonPreview> with TickerProviderSt
       final environmentImage = environment;
       final previousTextures = textures;
       final previousBackground = background;
-      final owned = FMSceneTextures(sceneImage, softImage, environmentImage);
+      final owned = FMSceneTextures(aligned, softImage, environmentImage);
+      final previousDark = dark;
+      // Commit the theme and matching cropped textures in the same synchronous turn.
+      dark = mode;
       textures = owned;
       try {
         if (runtime == null) {
@@ -161,12 +171,14 @@ class _FMButtonPreviewState extends State<FMButtonPreview> with TickerProviderSt
         }
       } catch (_) {
         textures = previousTextures;
+        dark = previousDark;
         owned.dispose();
         rethrow;
       }
       setState(() {
         runtime = next ?? runtime;
         background = sceneImage.clone();
+        liveBackdrop = false;
       });
       next = null;
       if (autoBackdrop) refresh.invalidate();
@@ -179,6 +191,7 @@ class _FMButtonPreviewState extends State<FMButtonPreview> with TickerProviderSt
     } finally {
       next?.dispose();
       scene?.dispose();
+      aligned?.dispose();
       soft?.dispose();
       environment?.dispose();
       if (mounted) setState(() => loading = false);
@@ -277,7 +290,7 @@ class _FMButtonPreviewState extends State<FMButtonPreview> with TickerProviderSt
             const Text('SCENE & INTERACTION', style: TextStyle(color: FMPreviewStyle.muted, fontSize: 11, letterSpacing: 1)),
             const SizedBox(height: 8),
             Wrap(spacing: 8, runSpacing: 8, children: [
-              control(dark ? 'Dark' : 'Light', loading || capturing ? null : () { setState(() { dark = !dark; liveBackdrop = false; }); load(); }),
+              control(dark ? 'Dark' : 'Light', loading || capturing ? null : () => load(theme: !dark)),
               control(liveBackdrop ? 'Refresh backdrop' : 'Capture backdrop', loading || capturing || runtime == null ? null : captureBackdrop),
               control(autoBackdrop ? 'Auto backdrop on' : 'Auto backdrop off', () {
                 setState(() => autoBackdrop = !autoBackdrop);
@@ -300,11 +313,11 @@ class _FMButtonPreviewState extends State<FMButtonPreview> with TickerProviderSt
             const Text('GEOMETRY LAB / M2-01', style: TextStyle(color: FMPreviewStyle.muted, fontSize: 11, letterSpacing: 1)),
             const SizedBox(height: 8),
             Wrap(spacing: 8, runSpacing: 8, children: [
-              control('Wide', () => setState(() => viewportRatio = 2.4)),
-              control('Baseline', () => setState(() => viewportRatio = 1.6)),
-              control('Square', () => setState(() => viewportRatio = 1)),
-              control('Tall', () => setState(() => viewportRatio = .8)),
-              control('Reset geometry', () => setState(() {
+              control('Wide', loading ? null : () => setState(() => viewportRatio = 2.4)),
+              control('Baseline', loading ? null : () => setState(() => viewportRatio = 1.6)),
+              control('Square', loading ? null : () => setState(() => viewportRatio = 1)),
+              control('Tall', loading ? null : () => setState(() => viewportRatio = .8)),
+              control('Reset geometry', loading ? null : () => setState(() {
                 viewportRatio = 1.6; widthFactor = 1; heightFactor = 1; radiusFactor = 1;
               })),
             ]),
