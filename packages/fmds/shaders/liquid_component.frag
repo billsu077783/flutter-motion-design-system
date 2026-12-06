@@ -17,6 +17,8 @@ uniform float uInternalBend;
 // 1.0 is the previous local normalization. .32 maps the button-height
 // viewport back to the C2 reference viewport scale.
 uniform float uOpticalScale;
+// 0 preserves E03/F01 exactly; 1 adds the biaxial component crown.
+uniform float uRoundedCrown;
 uniform sampler2D uScene;
 out vec4 fragColor;
 
@@ -39,7 +41,28 @@ float heightAt(vec2 p) {
   }
   float depth=localDepth*uOpticalScale/max(.001,uRadius);
   float t=1.-exp(-2.1*depth);
-  return (uHeight/uOpticalScale)*(sqrt(.006+1.994*t-t*t)-sqrt(.006))/(1.-sqrt(.006));
+  float z=(uHeight/uOpticalScale)*(sqrt(.006+1.994*t-t*t)-sqrt(.006))/(1.-sqrt(.006));
+  if(uRoundedCrown>.5) {
+    // A capsule's nearest-edge field is nearly invariant along its long
+    // axis. Add a smooth, bounded axial crown while retaining the original
+    // contact geometry and peak height. Use the short-axis length as the
+    // curvature scale rather than stretching the dome with the component.
+    bool horizontal=uHalfWidth>=uHalfHeight;
+    float axial=horizontal?p.x:p.y;
+    float shortRadius=max(.001,min(uHalfWidth,uHalfHeight));
+    float longRadius=max(uHalfWidth,uHalfHeight);
+    // Fade out for nearly square surfaces, which already have biaxial
+    // curvature. The Gaussian shoulder has zero slope on the centerline.
+    float aspect=longRadius/shortRadius;
+    float strength=.46*smoothstep(1.05,2.2,aspect);
+    float shoulder=1.-exp(-pow(axial/(shortRadius*1.35),2.));
+    float edgeDepth=max(0.,-field(p))*uOpticalScale;
+    // Guard the C2 contact band. All coefficients of the optical model,
+    // material presets and silhouette remain identical.
+    float body=smoothstep(.024,.085,edgeDepth);
+    z*=1.-strength*shoulder*body;
+  }
+  return z;
 }
 vec3 scene(vec2 uv) {
   return pow(max(texture(uScene,clamp(uv,vec2(.001),vec2(.999))).rgb,vec3(0.)),vec3(2.2));

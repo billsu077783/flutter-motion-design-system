@@ -11,12 +11,12 @@ Future<ui.Image> scene() async {
   final p=r.endRecording();
   try{return await p.toImage(160,100);}finally{p.dispose();}
 }
-Future<List<int>> render(void Function(Canvas,Size) draw) async {
+Future<List<int>> render(void Function(Canvas,Size) draw,{Size size=const Size(160,100)}) async {
   final r=ui.PictureRecorder();
-  draw(Canvas(r),const Size(160,100));
+  draw(Canvas(r),size);
   final p=r.endRecording();
   try{
-    final image=await p.toImage(160,100);
+    final image=await p.toImage(size.width.toInt(),size.height.toInt());
     try{
       final data=(await image.toByteData())!;
       return data.buffer.asUint8List(data.offsetInBytes,data.lengthInBytes).toList();
@@ -156,7 +156,7 @@ void main(){
     addTearDown(image.dispose);
     r.setScene(image);
     final legacy=FMLiquidComponentGeometry(legacyFlat:true);
-    const curved=FMLiquidComponentGeometry.standard;
+    final curved=FMLiquidComponentGeometry(profile:FMLiquidComponentProfile.curved);
     for(final material in [FMLiquidMaterial.water,FMLiquidMaterial.gel,FMLiquidMaterial.amber]){
       r.configureComponent(material:material,geometry:legacy);
       final old=await render(r.paint);
@@ -177,6 +177,50 @@ void main(){
       expect(await render(r.paint),orderedEquals(next));
       r.configureComponent(material:material,geometry:legacy);
       expect(await render(r.paint),orderedEquals(old));
+    }
+  });
+
+  test('biaxial crown preserves silhouettes and F01 round trip on wide and tall components',() async{
+    final e=FMLiquidEngine(mode:FMLiquidRenderMode.component,
+      shaderAsset:'shaders/liquid_component.frag');
+    addTearDown(e.dispose);
+    await e.initialize();
+    final r=e.createRenderer(FMComponentKind.button)..attach();
+    addTearDown(r.dispose);
+    final recorder=ui.PictureRecorder();
+    Canvas(recorder).drawColor(const Color(0xff91a6bd),BlendMode.src);
+    final picture=recorder.endRecording();
+    final image=await picture.toImage(160,100);
+    picture.dispose();
+    addTearDown(image.dispose);
+    r.setScene(image);
+    final f01=FMLiquidComponentGeometry(cornerRadius:30,profile:FMLiquidComponentProfile.curved);
+    final f02=FMLiquidComponentGeometry(cornerRadius:30,profile:FMLiquidComponentProfile.rounded);
+    expect(FMLiquidComponentGeometry.standard.profile,FMLiquidComponentProfile.rounded);
+    expect(FMLiquidComponentGeometry(legacyFlat:true).profile,FMLiquidComponentProfile.original);
+    for(final size in [const Size(320,100),const Size(100,320),const Size(100,100)]){
+      for(final material in [FMLiquidMaterial.water,FMLiquidMaterial.gel,FMLiquidMaterial.amber]){
+        r.configureComponent(material:material,geometry:f01);
+        final old=await render(r.paint,size:size);
+        r.configureComponent(material:material,geometry:f02);
+        final next=await render(r.paint,size:size);
+        expect(r.material,same(material));
+        var changed=0;
+        for(var i=0;i<old.length;i+=4){
+          expect(next[i+3],old[i+3]);
+          if(old[i+3]==255&&
+            ((next[i]-old[i]).abs()+(next[i+1]-old[i+1]).abs()+
+            (next[i+2]-old[i+2]).abs()>6))changed++;
+        }
+        if(size.width==size.height){
+          expect(next,orderedEquals(old),reason:'square has no axial correction');
+        }else{
+          expect(changed,greaterThan(50),reason:'interior optical response');
+        }
+        expect(await render(r.paint,size:size),orderedEquals(next));
+        r.configureComponent(material:material,geometry:f01);
+        expect(await render(r.paint,size:size),orderedEquals(old));
+      }
     }
   });
 

@@ -42,19 +42,26 @@ void _range(double v,double min,double max){
   if(!v.isFinite||v<min||v>max)throw ArgumentError.value(v,'value','Expected [$min,$max]');
 }
 
+/// Component height-field profiles. Older profiles remain selectable for
+/// exact same-geometry comparison; material and silhouette are independent.
+enum FMLiquidComponentProfile { original, curved, rounded }
+
 /// Component-local shape, in logical pixels. The optical droplet reference
 /// geometry remains separate and unchanged.
 @immutable
 class FMLiquidComponentGeometry {
-  const FMLiquidComponentGeometry._(this.cornerRadius,this.legacyFlat);
-  factory FMLiquidComponentGeometry({double cornerRadius=22,bool legacyFlat=false}){
+  const FMLiquidComponentGeometry._(this.cornerRadius,this.profile);
+  factory FMLiquidComponentGeometry({double cornerRadius=22,bool legacyFlat=false,
+    FMLiquidComponentProfile? profile}){
     if(!cornerRadius.isFinite||cornerRadius<0){
       throw ArgumentError.value(cornerRadius,'cornerRadius');
     }
-    return FMLiquidComponentGeometry._(cornerRadius,legacyFlat);
+    return FMLiquidComponentGeometry._(cornerRadius,
+      profile??(legacyFlat?FMLiquidComponentProfile.original:FMLiquidComponentProfile.rounded));
   }
-  static const standard=FMLiquidComponentGeometry._(22,false);
+  static const standard=FMLiquidComponentGeometry._(22,FMLiquidComponentProfile.rounded);
   final double cornerRadius;
   /// Diagnostic comparison with the original E03 component adaptation.
-  final bool legacyFlat;
+  final FMLiquidComponentProfile profile;
+  bool get legacyFlat=>profile==FMLiquidComponentProfile.original;
 }
