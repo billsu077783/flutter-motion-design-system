@@ -177,8 +177,10 @@ class FMComponentRuntime extends ChangeNotifier {
     return constraints.constrain(_renderer.measure(constraints, contentSize));
   }
 
-  void paint(Canvas canvas, Size size) {
+  void paint(Canvas canvas, Size size, {void Function(FMComponentRenderer, Size)? configureLayout}) {
     _checkAlive();
+    // Paint-local geometry only: no notifications or layout invalidation.
+    configureLayout?.call(_renderer, size);
     _renderer.paint(canvas, size);
   }
 

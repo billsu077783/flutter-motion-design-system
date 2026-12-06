@@ -19,7 +19,10 @@ Future<ui.Image> fmBlurTexture(ui.Image source, double sigma) async {
   }
 }
 
-/// Owns independent handles; callers may release their original handles.
+/// An independently releasable lease on a scene snapshot. Construction clones
+/// the caller's image handles; [retain] shares those owned handles without
+/// cloning again. Images exposed by the getters are borrowed: do not dispose
+/// them directly. Clone a borrowed image if it must outlive this lease.
 class FMSceneTextures {
   factory FMSceneTextures(ui.Image scene, ui.Image soft, ui.Image environment) {
     final ownedScene = scene.clone();
@@ -27,7 +30,8 @@ class FMSceneTextures {
     try {
       ownedSoft = soft.clone();
       final ownedEnvironment = environment.clone();
-      return FMSceneTextures._(ownedScene, ownedSoft, ownedEnvironment);
+      return FMSceneTextures._(_FMSceneBacking(
+        ownedScene, ownedSoft, ownedEnvironment));
     } catch (_) {
       ownedScene.dispose();
       ownedSoft?.dispose();
@@ -35,16 +39,50 @@ class FMSceneTextures {
     }
   }
 
-  FMSceneTextures._(this.scene, this.soft, this.environment);
-  final ui.Image scene, soft, environment;
+  FMSceneTextures._(this._backing);
+  final _FMSceneBacking _backing;
   bool _disposed = false;
+  bool get isDisposed => _disposed;
+
+  /// Number of active leases on this snapshot, including this one.
+  /// This is a handle-ownership diagnostic, not a GPU memory measurement.
+  int get leaseCount {
+    _checkAlive();
+    return _backing.leases;
+  }
+
+  ui.Image get scene { _checkAlive(); return _backing.scene; }
+  ui.Image get soft { _checkAlive(); return _backing.soft; }
+  ui.Image get environment { _checkAlive(); return _backing.environment; }
+
+  /// Share exactly the same already-aligned scene, blur and environment.
+  /// Hosts must use separate snapshots for different viewports or blur levels.
+  FMSceneTextures retain() {
+    _checkAlive();
+    _backing.leases++;
+    return FMSceneTextures._(_backing);
+  }
+
+  void _checkAlive() {
+    if (_disposed) throw StateError('Scene texture lease disposed');
+  }
+
   void dispose() {
     if (_disposed) return;
     _disposed = true;
-    scene.dispose();
-    soft.dispose();
-    environment.dispose();
+    _backing.leases--;
+    if (_backing.leases == 0) {
+      _backing.scene.dispose();
+      _backing.soft.dispose();
+      _backing.environment.dispose();
+    }
   }
+}
+
+class _FMSceneBacking {
+  _FMSceneBacking(this.scene, this.soft, this.environment);
+  final ui.Image scene, soft, environment;
+  int leases = 1;
 }
 
 /// Extracts a component-aligned region from a host-provided background image.

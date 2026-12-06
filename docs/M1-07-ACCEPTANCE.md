@@ -15,3 +15,6 @@ Evidence baseline: 102457cf787e9d6479357262a0e26bb3528f2979. PR Validation run 4
 ## Limits and follow-up
 
 Only FMButton is a production component implementation at this stage; manifest kinds are not evidence of implemented widgets. Glass is the only production-intended engine. Probe engines are gallery-only. Host owns runtime and engine lifetime and initializes engine before constructing runtime. Renderer state transfer covers FMComponentState and FMParameters, not arbitrary animation phase. FMComponentSurface uses host layout, not runtime.measure as a layout protocol. Public quality parameter is not yet a verified backend quality policy. No native iOS/Android build or device profiling evidence; no full golden baseline or accessibility audit. Package source boundary checks are not a pub publish dry run. Cleanup exception injection remains incomplete. These are explicit follow-up items, not passed gates. M2 should focus on production Glass geometry, scene sampling, quality/fallback and visual/device validation. M3 owns operation scheduling and morph/navigation. No merge without user approval.
+
+## Closure
+User authorized merge on 2026-12-02. PR #3 merged at d2cb0fd1bfcfa436e5d6f198d216a10cb6ec4fd2. Final PR validation 46629622449 succeeded. Foundation scope accepted; native and production validation remain deferred.

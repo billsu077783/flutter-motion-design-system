@@ -27,6 +27,16 @@ void main() {
           final bytes = (await result!.scene.toByteData())!;
           expect(bytes.getUint32(0), 0xff0000ff);
         } finally { result?.dispose(); }
+        final cropped = await capture.capture(environment: environment, sigma: 0,
+          pixelRatio: 2, region: const Rect.fromLTWH(5, 6, 10, 12));
+        expect(cropped, isNotNull);
+        try {
+          expect(cropped!.scene.width, 20);
+          expect(cropped.scene.height, 24);
+          expect((await cropped.scene.toByteData())!.getUint32(0), 0xff0000ff);
+        } finally { cropped?.dispose(); }
+        await expectLater(capture.capture(environment: environment, sigma: 0,
+          region: const Rect.fromLTWH(-1, 0, 10, 10)), throwsArgumentError);
         capture.dispose();
         await expectLater(capture.capture(environment: environment, sigma: 0), throwsStateError);
       } finally { environment.dispose(); capture.dispose(); }
