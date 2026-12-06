@@ -1,6 +1,6 @@
 name: fmds_render_lab
 publish_to: none
-version: 0.2.1+42
+version: 0.2.1+45
 environment:
   sdk: '>=3.6.0 <4.0.0'
 dependencies:
@@ -13,6 +13,7 @@ dev_dependencies:
   flutter_test:
     sdk: flutter
 flutter:
+  uses-material-design: true
   shaders:
     - shaders/glass.frag
     - shaders/port.frag
