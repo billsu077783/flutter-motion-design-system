@@ -3,9 +3,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:fmds/fmds.dart';
 import 'preview_shell.dart';
+import 'motion_component_demos.dart';
 
 class FMMotionLab extends StatefulWidget {
-  const FMMotionLab({super.key});
+  const FMMotionLab({super.key,this.initialDiagnostics=false});
+  final bool initialDiagnostics;
   @override
   State<FMMotionLab> createState()=>_FMMotionLabState();
 }
@@ -14,6 +16,7 @@ class _FMMotionLabState extends State<FMMotionLab> with WidgetsBindingObserver {
   late final FMMotionScheduler scheduler;
   late final List<FMScheduledMotion> tracks;
   final history=<double>[];
+  late bool diagnostics=widget.initialDiagnostics;
   final velocityHistory=<double>[];
   bool spring=true, reduced=false, platformReduced=false, forward=true;
   double speed=1,intensity=1,stiffness=180,damping=12;
@@ -142,6 +145,25 @@ class _FMMotionLabState extends State<FMMotionLab> with WidgetsBindingObserver {
     subtitle:'D03-A06 / MATERIAL-INDEPENDENT MOTION',
     back:TextButton(onPressed:()=>Navigator.of(context).pop(),child:const Text('< INDEX')),
     children:[
+      if(!widget.initialDiagnostics)...[
+      const Text('LIVE COMPONENT INTERACTIONS',style:TextStyle(fontSize:16,fontWeight:FontWeight.bold)),
+      const SizedBox(height:8),
+      const Text('All five demos use the same FMDS scheduler and current motion policy. No Glass or Liquid engine required.'),
+      const SizedBox(height:12),
+      Wrap(spacing:8,runSpacing:8,children:[
+        ChoiceChip(label:const Text('Demo spring'),selected:spring,onSelected:(_)=>setState(()=>spring=true)),
+        ChoiceChip(label:const Text('Demo curve'),selected:!spring,onSelected:(_)=>setState(()=>spring=false)),
+        FilterChip(label:const Text('Demo reduced motion'),selected:reduced,onSelected:(v)=>setState((){reduced=v;applyPolicy();})),
+      ]),
+      slider('Demo speed',speed,.1,4,(v)=>setState((){speed=v;applyPolicy();})),
+      slider('Demo intensity',intensity,0,1,(v)=>setState((){intensity=v;applyPolicy();})),
+      FMMotionComponentDemos(scheduler:scheduler,spring:spring,
+        physics:FMMotionPhysics(mass:1,stiffness:stiffness,damping:damping),
+        onChanged:(){if(mounted)setState((){});}),
+      SwitchListTile(title:const Text('Engineering diagnostics'),value:diagnostics,
+        onChanged:(v)=>setState(()=>diagnostics=v)),
+      ],
+      if(diagnostics)...[
       for(var i=0;i<tracks.length;i++)lane(tracks[i],i),
       const SizedBox(height:12),
       Wrap(spacing:8,runSpacing:8,children:[
@@ -176,6 +198,7 @@ class _FMMotionLabState extends State<FMMotionLab> with WidgetsBindingObserver {
       Text('Callback rate: ${frameMs!=null&&frameMs!>0?(1000/frameMs!).toStringAsFixed(1):"—"} Hz'),
       Text('Engine build: ${metric(buildMs)} / Raster: ${metric(rasterMs)}'),
       const Text('Callback interval is not GPU FPS. Engine timing is app-wide and may be unavailable on web/test. This lab is not a native performance certification.'),
+      ],
     ]);
 }
 

@@ -16,6 +16,8 @@ void main(){
     await tester.tap(entry);
     await tester.pumpAndSettle();
     expect(find.byType(FMMotionLab),findsOneWidget);
+    await tester.pumpWidget(const MaterialApp(home:FMMotionLab(initialDiagnostics:true)));
+    await tester.pumpAndSettle();
     expect(find.textContaining('Track 1 / idle'),findsOneWidget);
     await tester.tap(find.text('Curve'));
     await tester.pump();
@@ -43,7 +45,7 @@ void main(){
     addTearDown(()=>tester.binding.setSurfaceSize(null));
     await tester.pumpWidget(MaterialApp(home:MediaQuery(
       data:const MediaQueryData(disableAnimations:true,size:Size(900,1200)),
-      child:const FMMotionLab())));
+      child:const FMMotionLab(initialDiagnostics:true))));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Run all'));
     await tester.pumpAndSettle();
