@@ -4,6 +4,7 @@ import 'package:flutter/scheduler.dart';
 import 'package:fmds/fmds.dart';
 import 'preview_shell.dart';
 import 'motion_component_demos.dart';
+import 'motion_elastic_position.dart';
 
 class FMMotionLab extends StatefulWidget {
   const FMMotionLab({super.key,this.initialDiagnostics=false});
@@ -128,10 +129,10 @@ class _FMMotionLabState extends State<FMMotionLab> with WidgetsBindingObserver {
       Text('Track ${i+1} / ${motion.status.name}  ·  x ${p.toStringAsFixed(3)}  ·  v ${motion.sample.velocity.toStringAsFixed(3)}'),
       SizedBox(height:42,child:LayoutBuilder(builder:(context,c){
         final width=c.maxWidth;
-        final travel=(width-36).clamp(0.0,double.infinity).toDouble();
+        final travel=(width-66).clamp(0.0,double.infinity).toDouble();
         return Stack(clipBehavior:Clip.hardEdge,children:[
-          Positioned(left:18,right:18,top:20,child:Container(height:2,color:const Color(0xff344557))),
-          Positioned(left:(p.clamp(-.1,1.1)*travel).clamp(0.0,travel).toDouble(),
+          Positioned(left:33,right:33,top:20,child:Container(height:2,color:const Color(0xff344557))),
+          Positioned(left:20+fmMotionElasticPosition(p*travel,0,travel,18),
             top:8,child:Transform.translate(offset:Offset(0,decorative*(1-(2*p-1).abs()).clamp(0.0,1.0)),
               child:Container(width:26,height:26,decoration:BoxDecoration(
                 shape:BoxShape.circle,color:colors[i])))),
