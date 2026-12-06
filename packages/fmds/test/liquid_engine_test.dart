@@ -141,4 +141,43 @@ void main(){
     expect(await render(runtime.paint),orderedEquals(first));
   });
 
+  test('curved component changes body pixels without changing silhouette or material',() async{
+    final e=FMLiquidEngine(mode:FMLiquidRenderMode.component,
+      shaderAsset:'shaders/liquid_component.frag');
+    addTearDown(e.dispose);
+    await e.initialize();
+    final r=e.createRenderer(FMComponentKind.button)..attach();
+    addTearDown(r.dispose);
+    final recorder=ui.PictureRecorder();
+    Canvas(recorder).drawColor(const Color(0xff91a6bd),BlendMode.src);
+    final picture=recorder.endRecording();
+    final image=await picture.toImage(160,100);
+    picture.dispose();
+    addTearDown(image.dispose);
+    r.setScene(image);
+    final legacy=FMLiquidComponentGeometry(legacyFlat:true);
+    const curved=FMLiquidComponentGeometry.standard;
+    for(final material in [FMLiquidMaterial.water,FMLiquidMaterial.gel,FMLiquidMaterial.amber]){
+      r.configureComponent(material:material,geometry:legacy);
+      final old=await render(r.paint);
+      r.configureComponent(material:material,geometry:curved);
+      final next=await render(r.paint);
+      expect(r.material,same(material));
+      var interiorChanged=0;
+      for(var y=0;y<100;y++){
+        for(var x=0;x<160;x++){
+          final i=(y*160+x)*4;
+          expect(next[i+3],old[i+3],reason:'silhouette at $x,$y');
+          if(x>=24&&x<136&&y>=24&&y<76&&
+            ((next[i]-old[i]).abs()+(next[i+1]-old[i+1]).abs()+
+              (next[i+2]-old[i+2]).abs()>6))interiorChanged++;
+        }
+      }
+      expect(interiorChanged,greaterThan(50),reason:'body response beyond rim');
+      expect(await render(r.paint),orderedEquals(next));
+      r.configureComponent(material:material,geometry:legacy);
+      expect(await render(r.paint),orderedEquals(old));
+    }
+  });
+
 }

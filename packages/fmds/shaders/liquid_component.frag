@@ -14,6 +14,9 @@ uniform float uCorner;
 uniform float uBodyDepth;
 uniform float uSoftHighlight;
 uniform float uInternalBend;
+// 1.0 is the previous local normalization. .32 maps the button-height
+// viewport back to the C2 reference viewport scale.
+uniform float uOpticalScale;
 uniform sampler2D uScene;
 out vec4 fragColor;
 
@@ -26,9 +29,17 @@ float field(vec2 p) {
 // C: steep but bounded contact curvature, high contrast angular studio,
 // two-interface transmission with an explicit exit-reflection budget.
 float heightAt(vec2 p) {
-  float depth=max(0.,-field(p))/max(.001,uRadius);
+  float localDepth=max(0.,-field(p));
+  // Keep the rounded-rectangle silhouette and edge distance. Blend toward
+  // a differentiable broad cap inside, not a saturated nearest-edge plateau.
+  if(uOpticalScale<.99) {
+    vec2 q=clamp(p/max(vec2(uHalfWidth,uHalfHeight),vec2(.001)),vec2(-1.),vec2(1.));
+    float broad=min(uHalfWidth,uHalfHeight)*(1.-q.x*q.x)*(1.-q.y*q.y);
+    localDepth=mix(localDepth,broad,smoothstep(.06,.28,localDepth));
+  }
+  float depth=localDepth*uOpticalScale/max(.001,uRadius);
   float t=1.-exp(-2.1*depth);
-  return uHeight*(sqrt(.006+1.994*t-t*t)-sqrt(.006))/(1.-sqrt(.006));
+  return (uHeight/uOpticalScale)*(sqrt(.006+1.994*t-t*t)-sqrt(.006))/(1.-sqrt(.006));
 }
 vec3 scene(vec2 uv) {
   return pow(max(texture(uScene,clamp(uv,vec2(.001),vec2(.999))).rgb,vec3(0.)),vec3(2.2));
@@ -77,19 +88,20 @@ void main() {
     fragColor=vec4(0.);
     return;
   }
-  float e=max(.003,1.25/uSize.y);
+  float e=max(.003/uOpticalScale,1.25/uSize.y);
   float z=heightAt(p);
   // Wider central differences reduce the discontinuity at the fusion neck.
   vec2 g=vec2(heightAt(p+vec2(e,0.))-heightAt(p-vec2(e,0.)),
               heightAt(p+vec2(0.,e))-heightAt(p-vec2(0.,e)))/(2.*e);
   vec3 n=normalize(vec3(-g,1.)), v=vec3(0.,0.,1.);
   vec3 ray=refract(-v,n,1./uIor);
-  float thickness=max(.006,z);
-  float path=thickness/max(.18,abs(ray.z));
+  float thickness=max(.006/uOpticalScale,z);
+  // Keep absorption in reference optical units, bend in local UV units.
+  float path=thickness*uOpticalScale/max(.18,abs(ray.z));
   vec3 exitRay=refract(ray,vec3(0.,0.,1.),uIor);
   bool tir=dot(exitRay,exitRay)<.00001;
   vec2 bend=ray.xy/max(.18,abs(ray.z))*thickness;
-  if(!tir) bend+=exitRay.xy/max(.18,abs(exitRay.z))*.055;
+  if(!tir) bend+=exitRay.xy/max(.18,abs(exitRay.z))*(.055/uOpticalScale);
   vec2 offset=bend*vec2(uSize.y/uSize.x,1.)*uRefraction;
   vec3 absorb=exp(-uAbsorption*path*7.0);
   vec3 through=scene(uv+offset)*absorb;
@@ -102,7 +114,7 @@ void main() {
   // A bounded artistic contact belt strengthens the dark optical boundary.
   // It uses normal slope, depth and directional light, not a flat outline.
   float slope=length(n.xy);
-  float contact=exp(-max(0.,-d)*55.)*smoothstep(.40,.93,slope);
+  float contact=exp(-max(0.,-d)*uOpticalScale*55.)*smoothstep(.40,.93,slope);
   float lower=smoothstep(-.45,.65,n.y);
   float belt=clamp(contact*(.16+.46*lower)*uSpecular,0.,.72);
   vec3 result=mix(through,bottomReflection,bottomWeight);
@@ -110,14 +122,14 @@ void main() {
   result*=1.-belt;
   // Secondary return glint, an explicit artistic approximation rather than
   // an internal-bounce solver. Keep it directional and narrow.
-  float depth=max(-d,0.);
+  float depth=max(-d,0.)*uOpticalScale;
   float band=exp(-pow((depth-.010)/(.004+uRoughness*.014),2.));
   float side=pow(max(dot(n.xy,normalize(vec2(.24,1.))),0.),2.);
   result+=vec3(.46,.68,.94)*band*side*slope*uSpecular*.65;
   // Protect the accepted rim and contact belt. Tuning is exactly zero
   // within the first .024 viewport-height units inside the silhouette.
   float interior=smoothstep(.024,.085,depth);
-  float cap=clamp(z/max(uHeight,.001),0.,1.);
+  float cap=clamp(z*uOpticalScale/max(uHeight,.001),0.,1.);
   // Variable optical path through the liquid body: retain transparent water,
   // deepen absorption for colored liquids as the body becomes thicker.
   float bodyPath=path*(1.+uBodyDepth*(.32+.70*cap));
