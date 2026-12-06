@@ -7,3 +7,6 @@ Eleven mutually exclusive background scenes: original gray studio, dark studio, 
 Tests verify solid colors, opacity, distinct nonuniform backgrounds, both routes sample matching exterior, checkerboard reacts to refraction. Existing C/C2 tests retained. No shader edits, material tuning, photo import, full physical optics or native certification. Manual check all backgrounds for Water/Gel/Amber, compare C/C2 edge highlights, text distortion, vivid-color transmission, white/black contrast, switching without changing settings and reset. Candidate preflight, formal CI/Pages and visual review pending.
 
 Project reporting preference: FMDS development replies end with three-line status (PR4, PR6, PR7), including preview, formal CI/build, candidate preflight and deployment links when available; distinguish current candidate from deployed revision.
+
+
+User confirmed multi-background acceptance and instructed provisional C2 freeze for subsequent engineering. C3 accepted. Defer material refinement; E03 begins. See D06-E03-01-ADAPTER.md.
