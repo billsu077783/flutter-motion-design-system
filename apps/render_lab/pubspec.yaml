@@ -1,6 +1,6 @@
 name: fmds_render_lab
 publish_to: none
-version: 0.2.1+37
+version: 0.2.1+38
 environment:
   sdk: '>=3.6.0 <4.0.0'
 dependencies:
@@ -22,3 +22,4 @@ flutter:
     - shaders/liquid_e01.frag
     - shaders/liquid_e02.frag
     - shaders/liquid_optics.frag
+    - shaders/liquid_optics_c.frag

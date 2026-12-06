@@ -59,11 +59,12 @@ class FMLiquidOpticsPreview extends StatefulWidget {
   State<FMLiquidOpticsPreview> createState()=>_FMLiquidOpticsPreviewState();
 }
 class _FMLiquidOpticsPreviewState extends State<FMLiquidOpticsPreview> {
-  ui.FragmentShader? a,b;
+  ui.FragmentShader? a,b,c;
+  bool showA=false;
   final scenes=<ui.Image>[];
   String? error;
   bool dark=false,grid=false,organic=true;
-  double distance=.34,blend=.17,radius=.23,height=.12,ior=1.333,roughness=.08,
+  double distance=.43,blend=.13,radius=.20,height=.12,ior=1.333,roughness=.08,
     refraction=1,specular=1;
   (double,double,double) absorption=(.025,.012,.006);
   FMLiquidOpticsPreset preset=FMLiquidOpticsPreset.water;
@@ -71,23 +72,24 @@ class _FMLiquidOpticsPreviewState extends State<FMLiquidOpticsPreview> {
   void initState(){super.initState();load();}
   Future<void> load() async {
     final images=<ui.Image>[];
-    ui.FragmentShader? first,second;
+    ui.FragmentShader? first,second,third;
     try {
       final program=await ui.FragmentProgram.fromAsset('shaders/liquid_optics.frag');
+      final opticsC=await ui.FragmentProgram.fromAsset('shaders/liquid_optics_c.frag');
       for(final d in [false,true]) {
         for(final g in [false,true]) {
           images.add(await fmLiquidOpticsScene(dark:d,grid:g));
         }
       }
       if(!mounted)return;
-      first=program.fragmentShader(); second=program.fragmentShader();
-      setState((){a=first;b=second;scenes.addAll(images);});
-      images.clear(); first=null;second=null;
+      first=program.fragmentShader(); second=program.fragmentShader(); third=opticsC.fragmentShader();
+      setState((){a=first;b=second;c=third;scenes.addAll(images);});
+      images.clear(); first=null;second=null;third=null;
     } catch(e){if(mounted)setState(()=>error=e.toString());}
-    finally {first?.dispose();second?.dispose();for(final image in images){image.dispose();}}
+    finally {first?.dispose();second?.dispose();third?.dispose();for(final image in images){image.dispose();}}
   }
   @override
-  void dispose(){a?.dispose();b?.dispose();for(final image in scenes){image.dispose();}super.dispose();}
+  void dispose(){a?.dispose();b?.dispose();c?.dispose();for(final image in scenes){image.dispose();}super.dispose();}
   void selectPreset(FMLiquidOpticsPreset value) {
     setState((){
       preset=value;
@@ -121,28 +123,35 @@ class _FMLiquidOpticsPreviewState extends State<FMLiquidOpticsPreview> {
   @override
   Widget build(BuildContext context)=>FMPreviewShell(
     section:'01 / MATERIAL ENGINE',title:'Liquid Optics',
-    subtitle:'D06-E02-B / LIVE RENDER ROUTE COMPARISON',
+    subtitle:'D06-E02-C / HIGH CONTRAST DIELECTRIC OPTICS',
     back:TextButton(onPressed:()=>Navigator.of(context).pop(),child:const Text('< BACK')),
     children:[
-      if(error!=null) Text(error!) else if(a==null||b==null) const LinearProgressIndicator()
-      else LayoutBuilder(builder:(context,c){
+      if(error!=null) Text(error!) else if(a==null||b==null||c==null) const LinearProgressIndicator()
+      else LayoutBuilder(builder:(context,constraints){
         final first=sample('A / Height-field refraction',a!,0);
         final second=sample('B / Dual-interface approximation',b!,1);
-        return c.maxWidth>=680?Row(crossAxisAlignment:CrossAxisAlignment.start,children:[
-          Expanded(child:first),const SizedBox(width:12),Expanded(child:second),
-        ]):Column(children:[first,const SizedBox(height:16),second]);
+        final third=sample('C / High contrast dielectric optics',c!,2);
+        final comparison=constraints.maxWidth>=680?Row(crossAxisAlignment:CrossAxisAlignment.start,children:[
+          Expanded(child:second),const SizedBox(width:12),Expanded(child:third),
+        ]):Column(children:[second,const SizedBox(height:16),third]);
+        return Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+          comparison,if(showA)...[const SizedBox(height:16),first],
+        ]);
       }),
       const SizedBox(height:12),
       Wrap(spacing:8,runSpacing:8,children:[
         for(final value in FMLiquidOpticsPreset.values)
           ChoiceChip(label:Text(value.name),selected:preset==value,onSelected:(_)=>selectPreset(value)),
+        FilterChip(label:const Text('Show original A'),selected:showA,onSelected:(v)=>setState(()=>showA=v)),
         FilterChip(label:const Text('Grid scene'),selected:grid,onSelected:(v)=>setState(()=>grid=v)),
         FilterChip(label:const Text('Dark scene'),selected:dark,onSelected:(v)=>setState(()=>dark=v)),
         FilterChip(label:const Text('Organic shape'),selected:organic,onSelected:(v)=>setState(()=>organic=v)),
         OutlinedButton(onPressed:()=>setState(()=>distance=.12),child:const Text('Merge')),
+        OutlinedButton(onPressed:()=>setState((){distance=.43;blend=.13;radius=.20;organic=true;}),child:const Text('Organic reference')),
+        OutlinedButton(onPressed:()=>setState((){distance=.34;blend=.17;radius=.23;organic=true;}),child:const Text('Previous geometry')),
         OutlinedButton(onPressed:()=>setState((){distance=.75;organic=false;}),child:const Text('Separate')),
         OutlinedButton(onPressed:(){selectPreset(FMLiquidOpticsPreset.water);setState((){
-          distance=.34;blend=.17;radius=.23;dark=false;grid=false;organic=true;
+          distance=.43;blend=.13;radius=.20;dark=false;grid=false;organic=true;showA=false;
         });},child:const Text('Reset')),
       ]),
       const SizedBox(height:12),
@@ -154,6 +163,6 @@ class _FMLiquidOpticsPreviewState extends State<FMLiquidOpticsPreview> {
       slider('Roughness',roughness,.02,.65,(v)=>setState(()=>roughness=v)),
       slider('Refraction',refraction,0,2,(v)=>setState(()=>refraction=v)),
       slider('Specular / reflection',specular,0,2,(v)=>setState(()=>specular=v)),
-      const Text('Same geometry, backdrop and material for both live shaders. A uses one-interface height field; B approximates entry and exit with thickness absorption. Experimental optics, not path tracing, real caustics or fluid simulation.'),
+      const Text('B is unchanged; C uses a steeper height field, high-contrast angular studio reflection, exit Fresnel and a directional contact glint. Same geometry, scene and input parameters. Original A is optional. Experimental optical approximations, not full ray tracing or caustics.'),
     ]);
 }
