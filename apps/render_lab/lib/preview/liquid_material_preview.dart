@@ -55,7 +55,7 @@ class _FMLiquidMaterialPreviewState extends State<FMLiquidMaterialPreview> {
     children: [
       FilledButton(onPressed:()=>Navigator.of(context).push(MaterialPageRoute<void>(
         builder:(_)=>const FMLiquidOpticsPreview())),
-        child:const Text('Open live Liquid Optics / B-C comparison')),
+        child:const Text('Open live Liquid Optics / C-C2 tuning')),
       const SizedBox(height:12),
       if (error != null) Text(error!) else if (shader == null) const LinearProgressIndicator()
       else surface(FMLiquidMaterialPainter(shader!,distance,blend,radius,dark,material)),

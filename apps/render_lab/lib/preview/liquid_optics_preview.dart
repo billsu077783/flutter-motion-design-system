@@ -10,17 +10,24 @@ class FMLiquidOpticsPainter extends CustomPainter {
     required this.radius, required this.height, required this.ior,
     required this.roughness, required this.refraction, required this.specular,
     required this.absorption, required this.shape,
+    this.bodyDepth=0, this.softHighlight=0, this.internalBend=0,
   });
   final ui.FragmentShader shader;
   final ui.Image scene;
   final double route,distance,blend,radius,height,ior,roughness,refraction,specular,shape;
   final (double,double,double) absorption;
+  final double bodyDepth,softHighlight,internalBend;
   @override
   void paint(Canvas canvas, Size size) {
     if (size.isEmpty) return;
     final values=<double>[size.width,size.height,distance,blend,radius,height,ior,
       roughness,refraction,specular,absorption.$1,absorption.$2,absorption.$3,route,shape];
     for (var i=0;i<values.length;i++) { shader.setFloat(i,values[i]); }
+    if(route==3){
+      shader.setFloat(15,bodyDepth);
+      shader.setFloat(16,softHighlight);
+      shader.setFloat(17,internalBend);
+    }
     shader.setImageSampler(0,scene);
     canvas.drawRect(Offset.zero & size,Paint()..shader=shader);
   }
@@ -59,7 +66,9 @@ class FMLiquidOpticsPreview extends StatefulWidget {
   State<FMLiquidOpticsPreview> createState()=>_FMLiquidOpticsPreviewState();
 }
 class _FMLiquidOpticsPreviewState extends State<FMLiquidOpticsPreview> {
-  ui.FragmentShader? a,b,c;
+  ui.FragmentShader? a,b,c,tuned;
+  bool showB=false;
+  double bodyDepth=.65,softHighlight=.65,internalBend=.70;
   bool showA=false;
   final scenes=<ui.Image>[];
   String? error;
@@ -72,24 +81,25 @@ class _FMLiquidOpticsPreviewState extends State<FMLiquidOpticsPreview> {
   void initState(){super.initState();load();}
   Future<void> load() async {
     final images=<ui.Image>[];
-    ui.FragmentShader? first,second,third;
+    ui.FragmentShader? first,second,third,fourth;
     try {
       final program=await ui.FragmentProgram.fromAsset('shaders/liquid_optics.frag');
       final opticsC=await ui.FragmentProgram.fromAsset('shaders/liquid_optics_c.frag');
+      final opticsC2=await ui.FragmentProgram.fromAsset('shaders/liquid_optics_c2.frag');
       for(final d in [false,true]) {
         for(final g in [false,true]) {
           images.add(await fmLiquidOpticsScene(dark:d,grid:g));
         }
       }
       if(!mounted)return;
-      first=program.fragmentShader(); second=program.fragmentShader(); third=opticsC.fragmentShader();
-      setState((){a=first;b=second;c=third;scenes.addAll(images);});
-      images.clear(); first=null;second=null;third=null;
+      first=program.fragmentShader(); second=program.fragmentShader(); third=opticsC.fragmentShader();fourth=opticsC2.fragmentShader();
+      setState((){a=first;b=second;c=third;tuned=fourth;scenes.addAll(images);});
+      images.clear(); first=null;second=null;third=null;fourth=null;
     } catch(e){if(mounted)setState(()=>error=e.toString());}
-    finally {first?.dispose();second?.dispose();third?.dispose();for(final image in images){image.dispose();}}
+    finally {first?.dispose();second?.dispose();third?.dispose();fourth?.dispose();for(final image in images){image.dispose();}}
   }
   @override
-  void dispose(){a?.dispose();b?.dispose();c?.dispose();for(final image in scenes){image.dispose();}super.dispose();}
+  void dispose(){a?.dispose();b?.dispose();c?.dispose();tuned?.dispose();for(final image in scenes){image.dispose();}super.dispose();}
   void selectPreset(FMLiquidOpticsPreset value) {
     setState((){
       preset=value;
@@ -118,30 +128,33 @@ class _FMLiquidOpticsPreviewState extends State<FMLiquidOpticsPreview> {
       AspectRatio(aspectRatio:1.6,child:CustomPaint(painter:FMLiquidOpticsPainter(
         shader,scenes[(dark?2:0)+(grid?1:0)],route:route,distance:distance,blend:blend,
         radius:radius,height:height,ior:ior,roughness:roughness,refraction:refraction,
-        specular:specular,absorption:absorption,shape:organic?1:0))),
+        specular:specular,absorption:absorption,shape:organic?1:0,
+        bodyDepth:bodyDepth,softHighlight:softHighlight,internalBend:internalBend))),
     ]);
   @override
   Widget build(BuildContext context)=>FMPreviewShell(
     section:'01 / MATERIAL ENGINE',title:'Liquid Optics',
-    subtitle:'D06-E02-C / HIGH CONTRAST DIELECTRIC OPTICS',
+    subtitle:'D06-E02-C2 / LIQUID BODY TUNING',
     back:TextButton(onPressed:()=>Navigator.of(context).pop(),child:const Text('< BACK')),
     children:[
-      if(error!=null) Text(error!) else if(a==null||b==null||c==null) const LinearProgressIndicator()
+      if(error!=null) Text(error!) else if(a==null||b==null||c==null||tuned==null) const LinearProgressIndicator()
       else LayoutBuilder(builder:(context,constraints){
         final first=sample('A / Height-field refraction',a!,0);
         final second=sample('B / Dual-interface approximation',b!,1);
-        final third=sample('C / High contrast dielectric optics',c!,2);
+        final third=sample('C / Accepted optical reference',c!,2);
+        final fourth=sample('C2 / Body optics tuning',tuned!,3);
         final comparison=constraints.maxWidth>=680?Row(crossAxisAlignment:CrossAxisAlignment.start,children:[
-          Expanded(child:second),const SizedBox(width:12),Expanded(child:third),
-        ]):Column(children:[second,const SizedBox(height:16),third]);
+          Expanded(child:third),const SizedBox(width:12),Expanded(child:fourth),
+        ]):Column(children:[third,const SizedBox(height:16),fourth]);
         return Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-          comparison,if(showA)...[const SizedBox(height:16),first],
+          comparison,if(showB)...[const SizedBox(height:16),second],if(showA)...[const SizedBox(height:16),first],
         ]);
       }),
       const SizedBox(height:12),
       Wrap(spacing:8,runSpacing:8,children:[
         for(final value in FMLiquidOpticsPreset.values)
           ChoiceChip(label:Text(value.name),selected:preset==value,onSelected:(_)=>selectPreset(value)),
+        FilterChip(label:const Text('Show original B'),selected:showB,onSelected:(v)=>setState(()=>showB=v)),
         FilterChip(label:const Text('Show original A'),selected:showA,onSelected:(v)=>setState(()=>showA=v)),
         FilterChip(label:const Text('Grid scene'),selected:grid,onSelected:(v)=>setState(()=>grid=v)),
         FilterChip(label:const Text('Dark scene'),selected:dark,onSelected:(v)=>setState(()=>dark=v)),
@@ -151,7 +164,7 @@ class _FMLiquidOpticsPreviewState extends State<FMLiquidOpticsPreview> {
         OutlinedButton(onPressed:()=>setState((){distance=.34;blend=.17;radius=.23;organic=true;}),child:const Text('Previous geometry')),
         OutlinedButton(onPressed:()=>setState((){distance=.75;organic=false;}),child:const Text('Separate')),
         OutlinedButton(onPressed:(){selectPreset(FMLiquidOpticsPreset.water);setState((){
-          distance=.43;blend=.13;radius=.20;dark=false;grid=false;organic=true;showA=false;
+          distance=.43;blend=.13;radius=.20;dark=false;grid=false;organic=true;showA=false;showB=false;bodyDepth=.65;softHighlight=.65;internalBend=.70;
         });},child:const Text('Reset')),
       ]),
       const SizedBox(height:12),
@@ -163,6 +176,18 @@ class _FMLiquidOpticsPreviewState extends State<FMLiquidOpticsPreview> {
       slider('Roughness',roughness,.02,.65,(v)=>setState(()=>roughness=v)),
       slider('Refraction',refraction,0,2,(v)=>setState(()=>refraction=v)),
       slider('Specular / reflection',specular,0,2,(v)=>setState(()=>specular=v)),
-      const Text('B is unchanged; C uses a steeper height field, high-contrast angular studio reflection, exit Fresnel and a directional contact glint. Same geometry, scene and input parameters. Original A is optional. Experimental optical approximations, not full ray tracing or caustics.'),
+      const SizedBox(height:12),
+      const Text('C2 ONLY / BODY TUNING'),
+      slider('Body optical depth',bodyDepth,0,1,(v)=>setState(()=>bodyDepth=v)),
+      slider('Rounded interior highlights',softHighlight,0,1,(v)=>setState(()=>softHighlight=v)),
+      slider('Internal refraction path',internalBend,0,1,(v)=>setState(()=>internalBend=v)),
+      Wrap(spacing:8,children:[
+        OutlinedButton(onPressed:()=>setState((){bodyDepth=0;softHighlight=0;internalBend=0;}),
+          child:const Text('Neutral / match C')),
+        OutlinedButton(onPressed:()=>setState((){bodyDepth=.65;softHighlight=.65;internalBend=.70;}),
+          child:const Text('C2 tuned defaults')),
+      ]),
+      const Text('C is the accepted edge reference, unchanged. C2 adjusts interior optical depth, highlight shape and sampled refraction path only. Contact edge is protected. Neutral matches C. No physical caustics or fluid simulation.'),
+
     ]);
 }
