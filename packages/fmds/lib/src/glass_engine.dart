@@ -152,7 +152,18 @@ class FMGlassRenderer implements FMAnimatedRenderer {
   }
   void setScene(ui.Image scene, ui.Image soft, ui.Image environment, {bool dark = false}) {
     if (_disposed) throw StateError('Renderer disposed');
-    final next = FMSceneTextures(scene, soft, environment);
+    _replaceScene(FMSceneTextures(scene, soft, environment), dark);
+  }
+
+  /// Retain a shared, viewport-aligned scene snapshot. The caller keeps its
+  /// own lease and may release it independently of this renderer. Shader and
+  /// material state remain renderer-local; only immutable image handles share.
+  void setSceneTextures(FMSceneTextures textures, {bool dark = false}) {
+    if (_disposed) throw StateError('Renderer disposed');
+    _replaceScene(textures.retain(), dark);
+  }
+
+  void _replaceScene(FMSceneTextures next, bool dark) {
     final previous = _textures;
     _textures = next;
     _dark = dark;

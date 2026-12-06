@@ -1,6 +1,6 @@
 name: fmds_render_lab
 publish_to: none
-version: 0.3.0+8
+version: 0.3.0+9
 environment:
   sdk: '>=3.6.0 <4.0.0'
 dependencies:

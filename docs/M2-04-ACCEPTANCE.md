@@ -4,3 +4,6 @@ High preserves frozen v0.4.11 shader and existing optical coefficients. Medium u
 
 
 User observed transient background residue while switching light/dark in Square/Tall. M2-04 acceptance blocked pending F01. See M2-04-F01-THEME.md.
+
+
+M2-04/F01 acceptance: exact SHA c11aaa4e1caf394c20a1054f6ffe9fd239290106 passed full preflight 47586261174, PR Validation 47586582533 and was deployed through successful shared Pages run 47586736329 (assembly log checked the exact SHA). User confirmed repair effect passed. M2-04 accepted; M2-05 may proceed.

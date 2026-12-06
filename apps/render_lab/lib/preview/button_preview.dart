@@ -145,7 +145,8 @@ class _FMButtonPreviewState extends State<FMButtonPreview> with TickerProviderSt
         ? scene.clone()
         : await fmCropScene(scene,sourceRect,sourceRect.width.round(),sourceRect.height.round());
       soft = await fmBlurTexture(aligned, blurSigma * aligned.width / 320);
-      environment = await fmMakeEnvironment();
+      // The studio environment is theme-independent; reuse the existing image.
+      environment = textures?.environment.clone() ?? await fmMakeEnvironment();
       if (!mounted) return;
       final sceneImage = scene;
       final softImage = soft;
@@ -163,7 +164,7 @@ class _FMButtonPreviewState extends State<FMButtonPreview> with TickerProviderSt
             configureRenderer: (renderer) {
               final current = textures;
               if (renderer is FMGlassRenderer && current != null) {
-                renderer.setScene(current.scene, current.soft, current.environment, dark: dark);
+                renderer.setSceneTextures(current, dark: dark);
               }
             });
         } else {

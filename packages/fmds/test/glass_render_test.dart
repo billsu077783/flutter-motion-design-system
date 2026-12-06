@@ -182,4 +182,76 @@ void main() {
     await expectLater(strict.initialize(), throwsA(anything));
   });
 
+  test('shared scene leases preserve pixels across renderer release and rebinding', () async {
+    final engine = FMGlassEngine(shaderAsset: 'shaders/component_glass.frag');
+    addTearDown(engine.dispose);
+    await engine.initialize();
+    final a = engine.createRenderer(FMComponentKind.button);
+    final b = engine.createRenderer(FMComponentKind.card);
+    addTearDown(a.dispose);
+    addTearDown(b.dispose);
+    a.attach();
+    b.attach();
+    const size = ui.Size(320, 200);
+    const state = FMComponentState();
+    const parameters = FMParameters(reducedMotion: true);
+    a.update(state, parameters);
+    b.update(state, parameters);
+    final source = await _scene();
+    final snapshot = FMSceneTextures(source, source, source);
+    addTearDown(snapshot.dispose);
+    a.setScene(source, source, source);
+    source.dispose();
+    final legacy = await _render(a, size);
+    a.setSceneTextures(snapshot);
+    b.setSceneTextures(snapshot);
+    expect(snapshot.leaseCount, 3);
+    expect(await _render(a, size), orderedEquals(legacy));
+    expect(await _render(b, size), orderedEquals(legacy));
+    for (var i = 0; i < 10; i++) {
+      a.setSceneTextures(snapshot);
+      expect(snapshot.leaseCount, 3);
+    }
+    b.setSceneTextures(snapshot, dark: true);
+    expect(snapshot.leaseCount, 3);
+    expect(await _render(a, size), orderedEquals(legacy));
+    expect(await _render(b, size), isNot(orderedEquals(legacy)));
+    b.setSceneTextures(snapshot);
+    a.detach();
+    expect(snapshot.leaseCount, 2);
+    expect(a.usingFallback, isTrue);
+    snapshot.dispose();
+    expect(await _render(b, size), orderedEquals(legacy));
+    expect(() => b.setSceneTextures(snapshot), throwsStateError);
+    expect(await _render(b, size), orderedEquals(legacy));
+    b.dispose();
+    expect(() => b.setSceneTextures(snapshot), throwsStateError);
+  });
+
+  test('replacing shared scene leaves other renderers on old snapshot', () async {
+    final engine = FMGlassEngine(shaderAsset: 'shaders/component_glass.frag');
+    addTearDown(engine.dispose);
+    await engine.initialize();
+    final a = engine.createRenderer(FMComponentKind.button);
+    final b = engine.createRenderer(FMComponentKind.button);
+    addTearDown(a.dispose);
+    addTearDown(b.dispose);
+    a.attach(); b.attach();
+    final image = await _scene();
+    final old = FMSceneTextures(image, image, image);
+    final next = FMSceneTextures(image, image, image);
+    image.dispose();
+    addTearDown(old.dispose); addTearDown(next.dispose);
+    a.setSceneTextures(old);
+    b.setSceneTextures(old);
+    a.setSceneTextures(next);
+    expect(old.leaseCount, 2);
+    expect(next.leaseCount, 2);
+    a.dispose();
+    expect(next.leaseCount, 1);
+    expect(old.leaseCount, 2);
+    b.dispose();
+    expect(old.leaseCount, 1);
+  });
+
 }

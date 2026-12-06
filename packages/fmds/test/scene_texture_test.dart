@@ -66,4 +66,44 @@ void main() {
       await expectLater(fmCropScene(source, const ui.Rect.fromLTWH(-1,0,2,2),2,2), throwsArgumentError);
     } finally { source.dispose(); }
   });
+  test('retained leases share handles and survive arbitrary release order', () async {
+    final source = await image();
+    final owner = FMSceneTextures(source, source, source);
+    source.dispose();
+    final first = owner.retain();
+    final second = owner.retain();
+    final borrowed = owner.scene;
+    expect(first.scene, same(borrowed));
+    expect(second.soft, same(owner.soft));
+    expect(owner.leaseCount, 3);
+    owner.dispose();
+    owner.dispose();
+    expect(owner.isDisposed, isTrue);
+    expect(() => owner.retain(), throwsStateError);
+    expect(() => owner.scene, throwsStateError);
+    expect(first.leaseCount, 2);
+    second.dispose();
+    expect(first.leaseCount, 1);
+    expect(await first.scene.toByteData(), isNotNull);
+    first.dispose();
+    expect(first.isDisposed, isTrue);
+    expect(() => first.environment, throwsStateError);
+  });
+
+  test('retained snapshot can be reused while a new snapshot replaces it', () async {
+    final source = await image();
+    final owner = FMSceneTextures(source, source, source);
+    final retained = owner.retain();
+    final next = FMSceneTextures(owner.scene, owner.soft, owner.environment);
+    source.dispose();
+    owner.dispose();
+    expect(next.leaseCount, 1);
+    expect(retained.leaseCount, 1);
+    expect(next.scene, isNot(same(retained.scene)));
+    retained.dispose();
+    try {
+      expect(await next.scene.toByteData(), isNotNull);
+    } finally { next.dispose(); }
+  });
+
 }
